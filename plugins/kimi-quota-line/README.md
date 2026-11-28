@@ -5,22 +5,22 @@ A Kimi Code CLI status-line plugin that replaces the first footer line with a su
 ## What it looks like
 
 ```
-›› my-project   main • 3 files   Kimi  kimi-k3.1-pro  M:45%  W:67%  5H:20%
-                                 MM    minimax-m3     W:31%  5H:25%
-                                 OPC-G mimo-v2.6-flash  M:50%  W:7%  5H:3%
+›› my-project   main • 3 files   Kimi  kimi-k3.1-pro  M:45%/12d  W:67%/3d  5H:20%
+                                 MM    minimax-m3     W:31%/2d   5H:25%
+                                 OPC-G mimo-v2.6-flash  M:50%/9d   W:7%/6d   5H:3%
                                  OR    anthropic/claude-opus-4.8  Req: 42/1000
                                  OR2   openai/gpt-6-sol  Req: 254/1000
-                                 CL-P  cline-pass/muse-spark-1.3  M:42%  W:18%  5H:7%
+                                 CL-P  cline-pass/muse-spark-1.3  M:42%/18d  W:18%/4d  5H:7%
 ```
 
 Three columns on the first row:
 - **Left**: sunset-gradient folder (`›› <folder>`)
 - **Center**: git details — branch in cyan bold, `[wt]` marker in worktrees **blinking** cyan → off → amber (shared 4-phase clock), dim ` • ` separator, bright-red blinking dirty count (`N files`) or `clean`
-- **Right**: short provider + FULL model + metrics — Kimi/MM/OPC-G/CL-P `M:%` `W:%` `5H:%` (windows with `limit > 0` only); OR/OR2 `Req: used/limit`; two-space gaps; model never truncated
+- **Right**: short provider + FULL model + metrics — Kimi/MM/OPC-G/CL-P `M:%/Md` `W:%/Wd` `5H:%` (`/Nd` days-pending on M/W when a reset time is known; windows with `limit > 0` only); OR/OR2 `Req: used/limit`; two-space gaps; model never truncated
 
 The bottom row is kimi-code's built-in (context %, session id, version). **kimi-quota-line only replaces the top row.**
 
-Reading the right column: `M:%` monthly consumed (when the provider reports it), `W:%` weekly consumed, `5H:%` five-hour consumed, `Req: used/limit` daily request count (OpenRouter only). Order is always `M` → `W` → `5H`. Two spaces between fields. Model name is never truncated.
+Reading the right column: `M:%` monthly consumed (when the provider reports it), `W:%` weekly consumed, `5H:%` five-hour consumed, `Req: used/limit` daily request count (OpenRouter only). `M:45%/12d` — the `/Nd` suffix is whole days pending until that window resets (rounded up; hidden when the provider gives no reset time or it already passed; never on `5H` or `Req:`). Order is always `M` → `W` → `5H`. Two spaces between fields. Model name is never truncated.
 
 ## What it is, and what it is not
 

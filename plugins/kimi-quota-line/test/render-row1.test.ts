@@ -120,12 +120,12 @@ const dirtyGit: GitInfo = {
 describe("locked right-zone mockup", () => {
 	it("Kimi row", () => {
 		const line = strip(buildRightZone("kimi-k3.1-pro", kimiCache(), true, 0) ?? "");
-		expect(line).toMatch(/^Kimi {2}kimi-k3\.1-pro {2}W:\d+% {2}5H:\d+%$/);
+		expect(line).toMatch(/^Kimi {2}kimi-k3\.1-pro {2}W:\d+%\/\d+d {2}5H:\d+%$/);
 	});
 
 	it("MM row", () => {
 		const line = strip(buildRightZone("minimax/minimax-m3", minimaxCache(), true, 0) ?? "");
-		expect(line).toMatch(/^MM {4}minimax-m3 {2}W:\d+% {2}5H:\d+%$/);
+		expect(line).toMatch(/^MM {4}minimax-m3 {2}W:\d+%\/\d+d {2}5H:\d+%$/);
 	});
 
 	it("OPC-G row", () => {
@@ -166,7 +166,7 @@ describe("locked right-zone mockup", () => {
 
 	it("CL-P with m/w/h shows M -> W -> 5H", () => {
 		const line = strip(buildRightZone("cline-pass/cline-pass/muse-spark-1.3", clineCache(), true, 0) ?? "");
-		expect(line).toMatch(/^CL-P {2}cline-pass\/muse-spark-1\.3 {2}M:42% {2}W:18% {2}5H:7%$/);
+		expect(line).toMatch(/^CL-P {2}cline-pass\/muse-spark-1\.3 {2}M:42%\/\d+d {2}W:18%\/\d+d {2}5H:7%$/);
 	});
 
 	it("CL-P omits windows whose limit is 0", () => {
@@ -178,7 +178,7 @@ describe("locked right-zone mockup", () => {
 				0,
 			) ?? "",
 		);
-		expect(noWeekly).toMatch(/^CL-P {2}cline-pass\/muse-spark-1\.3 {2}M:42% {2}5H:7%$/);
+		expect(noWeekly).toMatch(/^CL-P {2}cline-pass\/muse-spark-1\.3 {2}M:42%\/\d+d {2}5H:7%$/);
 
 		const noFiveHour = strip(
 			buildRightZone(
@@ -188,7 +188,7 @@ describe("locked right-zone mockup", () => {
 				0,
 			) ?? "",
 		);
-		expect(noFiveHour).toMatch(/^CL-P {2}cline-pass\/muse-spark-1\.3 {2}M:42% {2}W:18%$/);
+		expect(noFiveHour).toMatch(/^CL-P {2}cline-pass\/muse-spark-1\.3 {2}M:42%\/\d+d {2}W:18%\/\d+d$/);
 	});
 
 	it("CL-P mUsed=100 is red/error and raw < 100 never rounds up to 100%", () => {
@@ -198,7 +198,7 @@ describe("locked right-zone mockup", () => {
 			true,
 			0,
 		) ?? "";
-		expect(rawLine).toContain("\x1b[38;2;220;53;69mM:100%\x1b[39m");
+		expect(rawLine).toContain("\x1b[38;2;220;53;69mM:100%/28d\x1b[39m");
 
 		const nearFull = strip(
 			buildRightZone("cline-pass/cline-pass/muse-spark-1.3", clineCache({ mUsed: 99.6, mLimit: 100 }), true, 0) ?? "",
@@ -228,7 +228,7 @@ describe("locked right-zone mockup", () => {
 			mResetAt: new Date(Date.now() + 20 * 86_400_000).toISOString(),
 		};
 		const line = strip(buildRightZone("kimi-k3.1-pro", cache, true, 0) ?? "");
-		expect(line).toMatch(/^Kimi {2}kimi-k3\.1-pro {2}M:45% {2}W:\d+% {2}5H:\d+%$/);
+		expect(line).toMatch(/^Kimi {2}kimi-k3\.1-pro {2}M:45%\/\d+d {2}W:\d+%\/\d+d {2}5H:\d+%$/);
 	});
 
 	it("OPC-G with monthly shows M before W before 5H", () => {
@@ -240,7 +240,7 @@ describe("locked right-zone mockup", () => {
 			mResetAt: new Date(Date.now() + 10 * 86_400_000).toISOString(),
 		};
 		const line = strip(buildRightZone("opencode-go/mimo-v2.6-flash", cache, true, 0) ?? "");
-		expect(line).toMatch(/^OPC-G {2}mimo-v2\.6-flash {2}M:50% {2}W:7% {2}5H:3%$/);
+		expect(line).toMatch(/^OPC-G {2}mimo-v2\.6-flash {2}M:50%\/\d+d {2}W:7% {2}5H:3%$/);
 	});
 
 	it("omits M when monthly fields are absent", () => {
@@ -460,5 +460,56 @@ describe("key error badges", () => {
 		const line = strip(buildRightZone("kimi-k3.1-pro", cache, true, 0) ?? "");
 		expect(line).toContain("W:67%");
 		expect(line).not.toContain("Err:");
+	});
+});
+
+describe("pending days suffix", () => {
+	const base: QuotaCache = {
+		ts: 0,
+		model: "cline-pass/cline-pass/muse-spark-1.3",
+		kimi: null,
+		minimax: null,
+		cline: {
+			mUsed: 45,
+			mLimit: 100,
+			mResetAt: new Date(Date.now() + 12 * 86_400_000).toISOString(),
+			wUsed: 67,
+			wLimit: 100,
+			wResetAt: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+			hUsed: 20,
+			hLimit: 100,
+			hResetAt: new Date(Date.now() + 3_600_000).toISOString(),
+			hRemaining: "",
+		},
+	};
+
+	it("renders /Nd on M and W only, never on 5H", () => {
+		const line = strip(buildRightZone("cline-pass/cline-pass/muse-spark-1.3", base, true, 0) ?? "");
+		expect(line).toContain("M:45%/12d");
+		expect(line).toContain("W:67%/3d");
+		expect(line).toMatch(/5H:\d+%$/);
+		expect(line).not.toMatch(/5H:\d+%\/\d+d/);
+	});
+
+	it("suffix rides inside the metric color run", () => {
+		const line = buildRightZone("cline-pass/cline-pass/muse-spark-1.3", base, true, 0) ?? "";
+		expect(line).toMatch(/\x1b\[38;2;\d+;\d+;\d+mW:67%\/3d\x1b\[39m/);
+	});
+
+	it("hides suffix when resetAt is missing or expired", () => {
+		const noReset: QuotaCache = {
+			...base,
+			cline: { ...base.cline!, mResetAt: undefined, wResetAt: "2000-01-01T00:00:00Z" },
+		};
+		const line = strip(buildRightZone("cline-pass/cline-pass/muse-spark-1.3", noReset, true, 0) ?? "");
+		expect(line).toContain("M:45%");
+		expect(line).toContain("W:67%");
+		expect(line).not.toMatch(/M:\d+%\/\d+d/);
+		expect(line).not.toMatch(/W:\d+%\/\d+d/);
+	});
+
+	it("OR Req never gets a suffix", () => {
+		const line = strip(buildRightZone("openrouter/anthropic/claude-opus-4.8", orCache(42, 1000), true, 0) ?? "");
+		expect(line).toMatch(/^OR {4}anthropic\/claude-opus-4\.8 {2}Req: 42\/1000$/);
 	});
 });

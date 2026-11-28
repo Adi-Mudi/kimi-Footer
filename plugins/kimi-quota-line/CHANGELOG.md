@@ -2,6 +2,13 @@
 
 All notable changes to kimi-quota-line are recorded here. Format follows [keep-a-changelog](https://keepachangelog.com/).
 
+## Unreleased — pending days (/Nd on M: and W:)
+
+### Added
+- `daysUntilReset()` in `src/helpers.ts` — whole days (ceil) until a reset timestamp; `null` when missing or already passed
+- `/Nd` suffix on `M:` and `W:` in the right zone (`M:45%/12d  W:67%/3d  5H:20%`); suffix rides inside the metric's own color run; hidden when the provider gives no reset time or it expired; `5H` and OpenRouter `Req:` never suffixed
+- Tests: `daysUntilReset` ceil boundaries + epoch/ISO parsing, suffix render cases with deterministic fixtures, color-run containment, hide rules, OR exemption
+
 ## Unreleased — CL-P (Cline Pass) usage-limits quota
 
 ### Added
