@@ -6,6 +6,23 @@ per release.
 
 ---
 
+## v1.3.7-zai — 2026-11-29 — Real ZAI quota (weekly + 5h, pending days)
+
+**Tag**: `v1.3.7-zai` · **Branch**: `dev` · **PR**: #12
+
+### Highlights
+
+- `src/zai-fetcher.ts` fetches `https://api.z.ai/api/monitor/usage/quota/limit` (coding-plan key from `config.toml`); live-verified on a real Lite account before implementation.
+- Window mapping: `unit:6 number:1` → weekly, `unit:3 number:5` → 5-hour; credits `currentValue`/`usage` → used/limit; `nextResetTime` epoch ms → ISO reset. No monthly pool exists — ZAI shows `W:%/Nd  5H:%` only.
+- Failure-tolerant: 4 s timeout, 60 s cooldown on 401/403/404/429/malformed JSON; missing key degrades to the label-only footer; `Err:key` / `Err:api` badges now apply.
+- README, CHANGELOG updated; plugin + manifest version 1.3.6 → 1.3.7.
+
+### Verification
+
+- typecheck PASS · unit 269/282 (13 pre-existing `git-footer.test.ts` env failures, clean-tree A/B confirmed) · stress 5/5 · build PASS · full live e2e through built hook + render: `ZAI  glm-5.3  W:69%/3d  5H:8%`.
+
+---
+
 ## v1.3.6-pendingdays — 2026-11-29 — Pending days on monthly/weekly
 
 **Tag**: `v1.3.6-pendingdays` · **Branch**: `dev` · **PR**: #10

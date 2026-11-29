@@ -10,7 +10,13 @@ import {
 	weeklyPaceColor,
 } from "../src/helpers.js";
 import { formatProviderLabel, formatWorktreeMarker, pickBlinkPhase } from "../src/label-blink.js";
-import { fullModelName, resolveForSession, shortLabelFor } from "../src/model-detect.js";
+import {
+	applyProviderPreference,
+	fullModelName,
+	parseProviderPrefs,
+	resolveForSession,
+	shortLabelFor,
+} from "../src/model-detect.js";
 import { readQuotaCache } from "../src/quota-cache.js";
 import { styledCwd } from "../src/sunset-dir.js";
 import type { GitInfo, QuotaCache, QuotaData, RequestQuotaData, StatusLinePayload } from "../src/types.js";
@@ -50,8 +56,8 @@ function usedPct(d: QuotaData, which: "m" | "w" | "h"): number {
 	if (limit <= 0) return 0;
 	const raw = (used / limit) * 100;
 	if (raw >= 100) return 100;
-	const rounded = Math.round(raw);
-	return rounded >= 100 ? 99 : rounded;
+	const floored = Math.floor(raw);
+	return floored >= 100 ? 99 : floored;
 }
 
 function hasMonthly(d: QuotaData): boolean {
@@ -104,6 +110,9 @@ function metricsFor(
 	}
 	if (providerId === "cline-pass" && cache.cline) {
 		return windowMetrics(cache.cline);
+	}
+	if (providerId === "zai-coding-plan" && cache.zai) {
+		return windowMetrics(cache.zai);
 	}
 	if (providerId === "openrouter" && cache.openrouter) {
 		const r = cache.openrouter;
@@ -276,9 +285,10 @@ async function main(): Promise<void> {
 	const partial = await readStdin();
 	const width = detectWidth();
 	const quotaCache: QuotaCache | null = readQuotaCache();
+	const prefs = parseProviderPrefs(process.env.KIMI_QUOTA_LINE_PROVIDERS);
 
 	const payload: StatusLinePayload = {
-		model: partial.model ?? "",
+		model: applyProviderPreference(partial.model ?? "", prefs),
 		cwd: partial.cwd ?? process.cwd(),
 		gitBranch: partial.gitBranch ?? null,
 		permissionMode: partial.permissionMode ?? "",

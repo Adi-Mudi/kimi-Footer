@@ -132,16 +132,16 @@ describe("daysUntilReset", () => {
 		expect(daysUntilReset("2000-01-01T00:00:00Z")).toBe(null);
 	});
 
-	it("ceils partial days upward", () => {
+	it("rounds partial days to nearest, minimum 1", () => {
 		expect(daysUntilReset(new Date(Date.now() + 23 * 3_600_000).toISOString())).toBe(1);
-		expect(daysUntilReset(new Date(Date.now() + 24 * 3_600_000 + 60_000).toISOString())).toBe(2);
+		expect(daysUntilReset(new Date(Date.now() + 24 * 3_600_000 + 60_000).toISOString())).toBe(1);
 		expect(daysUntilReset(new Date(Date.now() + 2 * 86_400_000 + 23 * 3_600_000).toISOString())).toBe(3);
 	});
 
 	it("parses epoch seconds and milliseconds", () => {
 		const targetMs = Date.now() + 2 * 86_400_000 + 3_600_000;
 		const sec = Math.floor(targetMs / 1000);
-		expect(daysUntilReset(sec)).toBe(3);
-		expect(daysUntilReset(targetMs)).toBe(3);
+		expect(daysUntilReset(sec)).toBe(2);
+		expect(daysUntilReset(targetMs)).toBe(2);
 	});
 });

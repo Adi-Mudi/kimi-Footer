@@ -54,6 +54,7 @@ function emptyCacheSlots(): Omit<QuotaCache, "ts" | "model"> {
 
 function buildModelIndex(): Record<string, string> {
 	const index: Record<string, string> = {};
+	const ambiguous = new Set<string>();
 	try {
 		const dir = process.env.KIMI_CODE_HOME || join(homedir(), ".kimi-code");
 		const raw = readFileSync(join(dir, "config.toml"), "utf-8");
@@ -62,11 +63,23 @@ function buildModelIndex(): Record<string, string> {
 		let prov = "";
 		let display: string | undefined;
 		let modelId: string | undefined;
+		const claim = (key: string | undefined): void => {
+			if (!key) return;
+			const lower = key.toLowerCase();
+			if (ambiguous.has(lower)) return;
+			const owner = Object.keys(index).find((k) => k.toLowerCase() === lower);
+			if (owner === undefined || index[owner] === prov) {
+				index[key] = prov;
+				return;
+			}
+			delete index[owner];
+			ambiguous.add(lower);
+		};
 		const flush = (): void => {
 			if (!inModels || !prov) return;
-			if (sectionKey && !index[sectionKey]) index[sectionKey] = prov;
-			if (display && !index[display]) index[display] = prov;
-			if (modelId && !index[modelId]) index[modelId] = prov;
+			claim(sectionKey);
+			claim(display);
+			claim(modelId);
 		};
 		for (const line of raw.split(/\r?\n/)) {
 			const header = line.match(/^\[([^\]]+)\]/);

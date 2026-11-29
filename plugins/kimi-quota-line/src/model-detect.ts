@@ -210,6 +210,31 @@ function lookupModelIndexExact(
 	return null;
 }
 
+export function parseProviderPrefs(
+	raw: string | undefined,
+): Map<string, string> {
+	const map = new Map<string, string>();
+	if (!raw) return map;
+	for (const pair of raw.split(",")) {
+		const eq = pair.indexOf("=");
+		if (eq <= 0) continue;
+		const name = pair.slice(0, eq).trim().toLowerCase();
+		const pid = resolveProviderId(pair.slice(eq + 1).trim());
+		if (name && pid) map.set(name, pid);
+	}
+	return map;
+}
+
+export function applyProviderPreference(
+	payloadModel: string,
+	prefs: Map<string, string>,
+): string {
+	const alias = parseModelAlias(payloadModel);
+	if (alias.provider && resolveProviderId(alias.provider)) return payloadModel;
+	const owner = prefs.get(payloadModel.trim().toLowerCase());
+	return owner ? `${owner}/${payloadModel}` : payloadModel;
+}
+
 export function resolveForSession(
 	payloadModel: string,
 	cache: { model?: string | null; sessions?: Record<string, { model: string | null; provider?: string | null; updatedAt?: number }>; modelIndex?: Record<string, string> } | null | undefined,
