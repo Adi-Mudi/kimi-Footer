@@ -8,6 +8,7 @@ import {
 } from "./openrouter-fetcher.js";
 import { fetchOpenCodeGoUsage, getOpenCodeGoData, isOpenCodeGoModel } from "./opencode-go-fetcher.js";
 import { fetchClineUsage, getClineData, isClineModel } from "./cline-fetcher.js";
+import { fetchZaiUsage, getZaiData } from "./zai-fetcher.js";
 import { isZaiModel } from "./model-detect.js";
 import type { QuotaCache, QuotaData, RequestQuotaData } from "./types.js";
 
@@ -86,11 +87,10 @@ export const zaiProvider: QuotaProvider = {
 	id: "zai-coding-plan",
 	cacheKey: "zai",
 	matches: isZaiModel,
-	fetch: async () => {},
-	getData: () => null,
+	fetch: fetchZaiUsage,
+	getData: getZaiData,
 	aliasPrefixes: ["zai-coding-plan"],
 	shortLabel: "ZAI",
-	hasUsageApi: false,
 };
 
 export const PROVIDERS: readonly QuotaProvider[] = [

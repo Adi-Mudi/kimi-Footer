@@ -105,6 +105,9 @@ function metricsFor(
 	if (providerId === "cline-pass" && cache.cline) {
 		return windowMetrics(cache.cline);
 	}
+	if (providerId === "zai-coding-plan" && cache.zai) {
+		return windowMetrics(cache.zai);
+	}
 	if (providerId === "openrouter" && cache.openrouter) {
 		const r = cache.openrouter;
 		return statusFg(reqColor(r), `Req: ${r.used}/${r.limit}`);

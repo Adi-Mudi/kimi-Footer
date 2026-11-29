@@ -165,6 +165,43 @@ describe("golden resolveForSession matrix (populated colliding modelIndex)", () 
 		expect(line).not.toContain("OR");
 		expect(line).not.toContain("Req:");
 	});
+
+	it("renders ZAI weekly pending days + 5h credits when zai data exists", () => {
+		const zaiCache: QuotaCache = {
+			...cache,
+			zai: {
+				wUsed: 6848,
+				wLimit: 10000,
+				wResetAt: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+				hUsed: 124,
+				hLimit: 2000,
+				hResetAt: new Date(Date.now() + 3_600_000).toISOString(),
+				hRemaining: "",
+			},
+		};
+		const line = strip(buildRightZone("zai-coding-plan/glm-5.3-flash", zaiCache, true, 0) ?? "");
+		expect(line).toMatch(/^ZAI {3}glm-5\.3-flash {2}W:68%\/\d+d {2}5H:6%$/);
+		expect(line).not.toContain("M:");
+		expect(line).not.toContain("Req:");
+	});
+
+	it("never leaks zai credits into other providers' rows", () => {
+		const zaiCache: QuotaCache = {
+			...cache,
+			zai: {
+				wUsed: 6848,
+				wLimit: 10000,
+				wResetAt: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+				hUsed: 124,
+				hLimit: 2000,
+				hResetAt: new Date(Date.now() + 3_600_000).toISOString(),
+				hRemaining: "",
+			},
+		};
+		const kimiLine = strip(buildRightZone("kimi-code/k3", zaiCache, true, 0) ?? "");
+		expect(kimiLine).toContain("W:10%");
+		expect(kimiLine).not.toContain("68%");
+	});
 });
 
 describe("provider-config contract against config.sample.toml", () => {
