@@ -10,7 +10,13 @@ import {
 	weeklyPaceColor,
 } from "../src/helpers.js";
 import { formatProviderLabel, formatWorktreeMarker, pickBlinkPhase } from "../src/label-blink.js";
-import { fullModelName, resolveForSession, shortLabelFor } from "../src/model-detect.js";
+import {
+	applyProviderPreference,
+	fullModelName,
+	parseProviderPrefs,
+	resolveForSession,
+	shortLabelFor,
+} from "../src/model-detect.js";
 import { readQuotaCache } from "../src/quota-cache.js";
 import { styledCwd } from "../src/sunset-dir.js";
 import type { GitInfo, QuotaCache, QuotaData, RequestQuotaData, StatusLinePayload } from "../src/types.js";
@@ -279,9 +285,10 @@ async function main(): Promise<void> {
 	const partial = await readStdin();
 	const width = detectWidth();
 	const quotaCache: QuotaCache | null = readQuotaCache();
+	const prefs = parseProviderPrefs(process.env.KIMI_QUOTA_LINE_PROVIDERS);
 
 	const payload: StatusLinePayload = {
-		model: partial.model ?? "",
+		model: applyProviderPreference(partial.model ?? "", prefs),
 		cwd: partial.cwd ?? process.cwd(),
 		gitBranch: partial.gitBranch ?? null,
 		permissionMode: partial.permissionMode ?? "",

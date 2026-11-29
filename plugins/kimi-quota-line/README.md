@@ -98,6 +98,16 @@ Activate:
 /reload-tui
 ```
 
+## Prefer a provider for shared model names
+
+When several providers define the same `display_name` (e.g. `GLM-5.3-Flash` exists on 4 providers in one real config), a bare display-name payload cannot be attributed to one provider. Export `KIMI_QUOTA_LINE_PROVIDERS` to declare the executing provider per name:
+
+```bash
+export KIMI_QUOTA_LINE_PROVIDERS="GLM-5.3-Flash=zai-coding-plan,GLM-5.3=zai-coding-plan"
+```
+
+Names are matched case-insensitively; unknown provider ids are ignored. Provider-qualified payloads and sessions started on the model always win over this map. Ambiguous names without a declaration stay label-only — never another provider's bars.
+
 ## Token setup
 
 The plugin reads API keys from `$KIMI_CODE_HOME/auth.json` first, then from environment variables.

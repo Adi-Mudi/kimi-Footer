@@ -9,6 +9,7 @@ All notable changes to kimi-quota-line are recorded here. Format follows [keep-a
 - Window mapping: `unit:6 number:1` -> weekly, `unit:3 number:5` -> 5-hour; credits `currentValue` -> used, `usage` -> limit, `nextResetTime` epoch ms -> ISO resetAt; no monthly pool (endpoint exposes none)
 - `bin/render-row1.ts` renders ZAI `W:%/Nd  5H:%` through the shared `windowMetrics` (pending days on weekly automatic)
 - `providers.ts` zaiProvider flipped from stub to live fetch; keyStatus badges (`Err:key` / `Err:api`) now apply to ZAI
+- `KIMI_QUOTA_LINE_PROVIDERS` env preference map (`Name=providerId,...`): bare display names colliding across providers resolve to the declared executing provider; undeclared ambiguous names stay label-only; provider-qualified payloads and session-started models always win
 - Live-verified 2026-11-29 (Lite plan): weekly 6885/10000, 5h 161/2000; tests pin the verified shape
 
 ## Unreleased — pending days (/Nd on M: and W:)
