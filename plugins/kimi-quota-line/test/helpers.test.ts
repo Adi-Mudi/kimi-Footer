@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	daysUntilReset,
 	formatRemaining,
 	hoursUntilReset,
 	monthlyPaceColor,
@@ -121,5 +122,26 @@ describe("hoursUntilReset", () => {
 		expect(hoursUntilReset(targetMs)).toBeGreaterThan(2.9);
 		expect(hoursUntilReset(String(targetMs))).toBeGreaterThan(2.9);
 		expect(hoursUntilReset(targetMs)).toBeLessThanOrEqual(3.1);
+	});
+});
+
+describe("daysUntilReset", () => {
+	it("returns null for missing and past timestamps", () => {
+		expect(daysUntilReset(undefined)).toBe(null);
+		expect(daysUntilReset("")).toBe(null);
+		expect(daysUntilReset("2000-01-01T00:00:00Z")).toBe(null);
+	});
+
+	it("ceils partial days upward", () => {
+		expect(daysUntilReset(new Date(Date.now() + 23 * 3_600_000).toISOString())).toBe(1);
+		expect(daysUntilReset(new Date(Date.now() + 24 * 3_600_000 + 60_000).toISOString())).toBe(2);
+		expect(daysUntilReset(new Date(Date.now() + 2 * 86_400_000 + 23 * 3_600_000).toISOString())).toBe(3);
+	});
+
+	it("parses epoch seconds and milliseconds", () => {
+		const targetMs = Date.now() + 2 * 86_400_000 + 3_600_000;
+		const sec = Math.floor(targetMs / 1000);
+		expect(daysUntilReset(sec)).toBe(3);
+		expect(daysUntilReset(targetMs)).toBe(3);
 	});
 });
