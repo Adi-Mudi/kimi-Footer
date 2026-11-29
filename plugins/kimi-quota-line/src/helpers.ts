@@ -32,7 +32,7 @@ export function daysUntilReset(resetAt?: string | number): number | null {
 	if (resetMs === null) return null;
 	const diffMs = resetMs - Date.now();
 	if (diffMs <= 0) return null;
-	return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+	return Math.max(1, Math.round(diffMs / (1000 * 60 * 60 * 24)));
 }
 
 export type StatusColor = "success" | "warning" | "error";

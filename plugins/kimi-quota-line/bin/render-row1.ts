@@ -56,8 +56,8 @@ function usedPct(d: QuotaData, which: "m" | "w" | "h"): number {
 	if (limit <= 0) return 0;
 	const raw = (used / limit) * 100;
 	if (raw >= 100) return 100;
-	const rounded = Math.round(raw);
-	return rounded >= 100 ? 99 : rounded;
+	const floored = Math.floor(raw);
+	return floored >= 100 ? 99 : floored;
 }
 
 function hasMonthly(d: QuotaData): boolean {
