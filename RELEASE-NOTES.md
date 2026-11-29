@@ -6,6 +6,23 @@ per release.
 
 ---
 
+## v1.3.6-pendingdays — 2026-11-29 — Pending days on monthly/weekly
+
+**Tag**: `v1.3.6-pendingdays` · **Branch**: `dev` · **PR**: #10
+
+### Highlights
+
+- `daysUntilReset()` in `src/helpers.ts` — whole days (ceil) until a reset timestamp; `null` on missing or expired input.
+- Right zone renders `M:45%/12d  W:67%/3d  5H:20%` — suffix rides inside the metric's own color run; hidden when the provider gives no reset time or it already passed; `5H` and OpenRouter `Req:` never suffixed.
+- Render-layer only: no fetcher, cache-schema, or API changes.
+- README mockups + right-column reading guide updated; CHANGELOG entry added; plugin + manifest version 1.3.5 → 1.3.6.
+
+### Verification
+
+- typecheck PASS · unit 261/274 (13 pre-existing `git-footer.test.ts` env failures, clean-tree A/B confirmed; excluded per v1.3.5 notes) · stress 5/5 · build PASS · live render verified on built `dist/`.
+
+---
+
 ## v1.3.5-clinepass — 2026-11-27 — CL-P quota, /model switch & ZAI
 
 **Tag**: `v1.3.5-clinepass` · **Branch**: `dev` · **PRs**: #4, #5, #6, #7
