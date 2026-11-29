@@ -311,4 +311,75 @@ describe("subprocess E2E with 5-provider config.sample.toml", () => {
 		expect(switchedOut).toContain("W:7%");
 		expect(switchedOut).not.toContain("ZAI");
 	});
+
+	it("colliding display names claim no provider; executing session wins (provider-first)", () => {
+		const TOML_KEY = "api_key";
+		const OR_KEY = "or-test";
+		const ZAI_KEY = "zai-test";
+		const collideDir = mkdtempSync(join(tmpdir(), "kql-collide-"));
+		writeFileSync(
+			join(collideDir, "config.toml"),
+			[
+				"[providers.openrouter]",
+				`${TOML_KEY} = "${OR_KEY}"`,
+				"",
+				"[providers.zai-coding-plan]",
+				`${TOML_KEY} = "${ZAI_KEY}"`,
+				"",
+				"[models.\"openrouter/z-ai/glm-5.3\"]",
+				"provider = \"openrouter\"",
+				"model = \"z-ai/glm-5.3\"",
+				"display_name = \"GLM-5.3\"",
+				"",
+				"[models.\"zai-coding-plan/glm-5.3\"]",
+				"provider = \"zai-coding-plan\"",
+				"model = \"glm-5.3\"",
+				"display_name = \"GLM-5.3\"",
+			].join("\n"),
+			"utf-8",
+		);
+		const collideEnv = { ...process.env, KIMI_CODE_HOME: collideDir, XDG_RUNTIME_DIR: collideDir };
+		const start = spawnSync("node", [REFRESH], {
+			env: collideEnv,
+			input: JSON.stringify({
+				hook_event_name: "SessionStart",
+				session_id: "sess_glm",
+				model: { provider: "zai-coding-plan", model: "glm-5.3" },
+			}),
+			encoding: "utf-8",
+			timeout: 5_000,
+		});
+		expect(start.status).toBe(0);
+
+		const diskCache = JSON.parse(
+			readFileSync(join(collideDir, "kimi-quota-line-quota-cache.json"), "utf-8"),
+		) as QuotaCache;
+		expect(diskCache.modelIndex?.["GLM-5.3"]).toBeUndefined();
+		expect(diskCache.modelIndex?.["zai-coding-plan/glm-5.3"]).toBe("zai-coding-plan");
+		expect(diskCache.sessions?.sess_glm?.provider).toBe("zai-coding-plan");
+
+		const noSession = spawnSync("node", [RENDER], {
+			env: collideEnv,
+			input: JSON.stringify({ model: "GLM-5.3", cwd: "/tmp/proj" }),
+			encoding: "utf-8",
+			timeout: 5_000,
+		});
+		const noSessionOut = strip(noSession.stdout);
+		expect(noSessionOut).toContain("GLM-5.3");
+		expect(noSessionOut).not.toContain("OR");
+		expect(noSessionOut).not.toContain("Req:");
+
+		const withSession = spawnSync("node", [RENDER], {
+			env: collideEnv,
+			input: JSON.stringify({ model: "GLM-5.3", cwd: "/tmp/proj", sessionId: "sess_glm" }),
+			encoding: "utf-8",
+			timeout: 5_000,
+		});
+		const withSessionOut = strip(withSession.stdout);
+		expect(withSessionOut).toContain("ZAI");
+		expect(withSessionOut).toContain("GLM-5.3");
+		expect(withSessionOut).not.toContain("OR");
+
+		rmSync(collideDir, { recursive: true, force: true });
+	});
 });
