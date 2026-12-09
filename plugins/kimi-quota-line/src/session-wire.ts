@@ -86,12 +86,8 @@ export function locateSessionDir(sessionId: string, home?: string): string | nul
 
 export function extractLastModelAlias(buffer: string): string | null {
 	ALIAS_RE.lastIndex = 0;
-	let last: RegExpExecArray | null = null;
-	let match: RegExpExecArray | null;
-	while ((match = ALIAS_RE.exec(buffer)) !== null) {
-		last = match;
-	}
-	const found = last?.[1];
+	const matches = [...buffer.matchAll(ALIAS_RE)];
+	const found = matches[matches.length - 1]?.[1];
 	return found ? (JSON.parse(`"${found}"`) as string) : null;
 }
 
