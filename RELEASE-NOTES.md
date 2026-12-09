@@ -6,6 +6,22 @@ per release.
 
 ---
 
+## v1.3.8-opcg2 — 2026-12-09 — OPC-G2 second account + api_key_env key fix
+
+**Tag**: `v1.3.8-opcg2` · **Branch**: `dev` · **Issue**: #13 · **PR**: #14
+
+### Highlights
+
+- `opencode-go-2` registered end-to-end: `OPC-G2` label, `opencodeGo2` cache slot, `metricsFor` render branch, `modelIndex` routing; renders `OPC-G2  <model>  M:%/Nd  W:%/Wd  5H:%`.
+- `fetchOpenCodeGoUsage` fetches both accounts per cycle (OR2 pattern: account-2 provider entry has a noop fetch; its data is filled by the opencode-go cycle).
+- **Fix**: `readProviderApiKey` leaked keys across TOML section boundaries — opencode-go sections carry `api_key_env` only, so the lazy regex ran into cline's inline `api_key` (401 → permanent `Err:key` on OPC-G). Now section-scoped with `api_key_env` → `process.env` fallback. OPC-G returns to live metrics.
+
+### Verification
+
+- typecheck PASS · unit 288/302 (14 pre-existing: 13 `git-footer` env + 1 `cache-roundtrip`, clean-tree A/B confirmed) · stress 5/5 (p99 48.7 ms) · build PASS · live e2e on real endpoints: both accounts fetched, `OPC-G2` row renders, `OPC-G` recovered.
+
+---
+
 ## v1.3.7-zai — 2026-11-29 — Real ZAI quota (weekly + 5h, pending days)
 
 **Tag**: `v1.3.7-zai` · **Branch**: `dev` · **PR**: #12
