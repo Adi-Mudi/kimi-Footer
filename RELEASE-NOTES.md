@@ -6,6 +6,26 @@ per release.
 
 ---
 
+## v1.3.9-sessiontruth — 2026-12-09 — Per-session provider truth (multi-session dual accounts)
+
+**Tag**: `v1.3.9-sessiontruth` · **Branch**: `dev` · **Issue**: #15 · **PR**: pending
+
+### Highlights
+
+- Every session's footer now shows that session's OWN provider — correct `OPC-G` vs `OPC-G2` in parallel terminals running the same model name on the two accounts, and correct rows after mid-session `/model` switches.
+- New `src/session-wire.ts`: reads the session's durable record (`agents/main/wire.jsonl` `profile.bind`/`config.update` events, last `modelAlias` wins) located via `session_index.jsonl` with a bounded probe-scan fallback; stat-gated + window-capped to respect the 300 ms status-line budget.
+- Resolution chain: payload prefix → session wire truth → session-start record (demoted — upstream reports the global default model there) → model-index → ambiguous. Research evidence in issue #15 (upstream `footer.ts`, `sessionExternalHooksService.ts`, official hooks docs).
+- `hooks/refresh-cache.ts` keeps a stat-gated `wire` map (LRU cap 200) so renders rarely touch the disk.
+- **CI fix**: stale `cache-roundtrip` expectation (67% → 66%, floor convention since 860ab6d) — the single red test keeping dev CI red since the v1.3.7 merge.
+
+### Verification
+
+- typecheck + lint PASS · unit 304/317 (13 pre-existing `git-footer` local-env failures only; `cache-roundtrip` now green) · stress 5/5 · build PASS
+- Live multi-session e2e (real endpoints): session A `OPC-G mimo-v2.6-flash M:98%/7d W:34%/5d 5H:2%`, session B `OPC-G2 mimo-v2.6-flash M:0%/31d W:0%/5d 5H:0%`; mid-session switch to account 2 flipped A to `OPC-G2 gpt-6-luna` within one render; heartbeat reconciled.
+- Independent CLI verification dispatched (antigravity / cline / opencode) per user request.
+
+---
+
 ## v1.3.8-opcg2 — 2026-12-09 — OPC-G2 second account + api_key_env key fix
 
 **Tag**: `v1.3.8-opcg2` · **Branch**: `dev` · **Issue**: #13 · **PR**: #14

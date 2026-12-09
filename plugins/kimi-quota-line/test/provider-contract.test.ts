@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -336,6 +336,104 @@ const renderSwitched2 = spawnSync("node", [RENDER], {
 		expect(switchedOut2).toContain("OPC-G2");
 		expect(switchedOut2).toContain("W:11%");
 		expect(switchedOut2).not.toContain("OPC-G ");
+	});
+
+	it("two sessions with the same display name resolve to their own accounts via wire truth", () => {
+		const SID_A = "session_aaaaaaaa-1111-4222-8333-444444444444";
+		const SID_B = "session_bbbbbbbb-2222-4333-8444-555555555555";
+		const env = { ...process.env, KIMI_CODE_HOME: tmpDir, XDG_RUNTIME_DIR: tmpDir };
+		const wireA = JSON.stringify({
+			type: "profile.bind",
+			agentId: "main",
+			modelAlias: "opencode-go/mimo-v2.6-flash",
+			thinkingEffort: "high",
+			systemPrompt: "x",
+		});
+		const wireB = JSON.stringify({
+			type: "profile.bind",
+			agentId: "main",
+			modelAlias: "opencode-go-2/mimo-v2.6-flash",
+			thinkingEffort: "high",
+			systemPrompt: "x",
+		});
+		for (const [sid, line] of [
+			[SID_A, wireA],
+			[SID_B, wireB],
+		] as const) {
+			const dir = join(tmpDir, "sessions", `wd_${sid.slice(8, 14)}`, sid, "agents", "main");
+			mkdirSync(dir, { recursive: true });
+			writeFileSync(join(dir, "wire.jsonl"), line, "utf-8");
+		}
+
+		const start = spawnSync("node", [REFRESH], {
+			env,
+			input: JSON.stringify({ hook_event_name: "SessionStart", session_id: SID_A }),
+			encoding: "utf-8",
+			timeout: 5_000,
+		});
+		expect(start.status).toBe(0);
+
+		const cachePath = join(tmpDir, "kimi-quota-line-quota-cache.json");
+		const diskCache = JSON.parse(readFileSync(cachePath, "utf-8")) as QuotaCache;
+		diskCache.opencodeGo = {
+			wUsed: 7,
+			wLimit: 100,
+			wResetAt: undefined,
+			hUsed: 3,
+			hLimit: 100,
+			hResetAt: undefined,
+			hRemaining: "",
+		};
+		diskCache.opencodeGo2 = {
+			wUsed: 11,
+			wLimit: 100,
+			wResetAt: undefined,
+			hUsed: 4,
+			hLimit: 100,
+			hResetAt: undefined,
+			hRemaining: "",
+		};
+		diskCache.wire = {
+			[SID_A]: {
+				provider: "opencode-go",
+				alias: "opencode-go/mimo-v2.6-flash",
+				mtimeMs: 0,
+				sizeBytes: 0,
+				checkedAt: Date.now(),
+			},
+			[SID_B]: {
+				provider: "opencode-go-2",
+				alias: "opencode-go-2/mimo-v2.6-flash",
+				mtimeMs: 0,
+				sizeBytes: 0,
+				checkedAt: Date.now(),
+			},
+		};
+		writeFileSync(cachePath, JSON.stringify(diskCache));
+
+		const renderA = spawnSync("node", [RENDER], {
+			env,
+			input: JSON.stringify({ model: "mimo-v2.6-flash", cwd: "/tmp/proj", sessionId: SID_A }),
+			encoding: "utf-8",
+			timeout: 5_000,
+		});
+		expect(renderA.status).toBe(0);
+		const outA = strip(renderA.stdout);
+		expect(outA).toContain("OPC-G ");
+		expect(outA).toContain("W:7%");
+		expect(outA).not.toContain("OPC-G2");
+
+		const renderB = spawnSync("node", [RENDER], {
+			env,
+			input: JSON.stringify({ model: "mimo-v2.6-flash", cwd: "/tmp/proj", sessionId: SID_B }),
+			encoding: "utf-8",
+			timeout: 5_000,
+		});
+		expect(renderB.status).toBe(0);
+		const outB = strip(renderB.stdout);
+		expect(outB).toContain("OPC-G2");
+		expect(outB).toContain("W:11%");
+		expect(outB).not.toContain("OPC-G ");
 	});
 
 	it("colliding display names claim no provider; executing session wins (provider-first)", () => {

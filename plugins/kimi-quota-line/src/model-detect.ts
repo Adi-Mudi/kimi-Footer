@@ -1,3 +1,6 @@
+import { resolveSessionWire } from "./session-wire.js";
+import type { WireTruthEntry } from "./types.js";
+
 export function isKimiModel(modelIdOrName?: string): boolean {
 	const id = (modelIdOrName ?? "").toString().toLowerCase();
 	if (id.includes("kimi")) return true;
@@ -237,16 +240,38 @@ export function applyProviderPreference(
 	return owner ? `${owner}/${payloadModel}` : payloadModel;
 }
 
+type SessionCacheShape = {
+	model?: string | null;
+	sessions?: Record<string, { model: string | null; provider?: string | null; updatedAt?: number }>;
+	modelIndex?: Record<string, string>;
+	wire?: Record<string, WireTruthEntry>;
+} | null | undefined;
+
+function wireProviderId(cache: SessionCacheShape, sessionId: string | null | undefined): string | null {
+	if (!sessionId || !cache?.wire) return null;
+	const truth = cache?.wire?.[sessionId];
+	const known = truth ? { mtimeMs: truth.mtimeMs, sizeBytes: truth.sizeBytes } : undefined;
+	const scan = resolveSessionWire(sessionId, known);
+	if (!scan) return null;
+	if (scan.status === "unchanged") return truth?.provider ?? null;
+	if (scan.status === "fresh") {
+		return scan.providerPrefix ? resolveProviderId(scan.providerPrefix) : null;
+	}
+	return null;
+}
+
 export function resolveForSession(
 	payloadModel: string,
-	cache: { model?: string | null; sessions?: Record<string, { model: string | null; provider?: string | null; updatedAt?: number }>; modelIndex?: Record<string, string> } | null | undefined,
+	cache: SessionCacheShape,
 	sessionId: string | null | undefined,
 ): string | null {
 	const a = parseModelAlias(payloadModel);
 	const fromSession = sessionCacheModel(cache, sessionId);
+	const wire = wireProviderId(cache, sessionId);
 	if (a.provider) {
 		const pid = resolveProviderId(a.provider);
 		if (pid) return pid;
+		if (wire) return wire;
 		if (fromSession) {
 			const s = parseModelAlias(fromSession);
 			if (s.provider && s.name.trim().toLowerCase() === payloadModel.trim().toLowerCase()) {
@@ -256,6 +281,7 @@ export function resolveForSession(
 		}
 		return lookupModelIndexExact(cache?.modelIndex, payloadModel);
 	}
+	if (wire) return wire;
 	if (fromSession && sameModelName(payloadModel, fromSession)) {
 		const s = parseModelAlias(fromSession);
 		if (s.provider) {
