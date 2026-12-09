@@ -2,6 +2,20 @@
 
 All notable changes to kimi-quota-line are recorded here. Format follows [keep-a-changelog](https://keepachangelog.com/).
 
+## Unreleased — OPC-G2 (second OpenCode Go account) + api_key_env key fix
+
+### Added
+- `opencode-go-2` provider end-to-end: `OPC-G2` short label, `opencodeGo2` cache slot (`QuotaCache`), `opencodeGo2Provider` entry in `providers.ts` (OR2 pattern: noop fetch, data filled by the opencode-go fetch cycle), `metricsFor` render branch, `KNOWN_PROVIDER_PREFIXES`/`SHORT_LABELS` routing (sessions + `modelIndex` resolve `opencode-go-2/...` models)
+- `fetchOpenCodeGoUsage` fetches both accounts in one cycle (`Promise.all`) into `getOpenCodeGoData` / `getOpenCodeGo2Data`
+
+### Fixed
+- `readProviderApiKey` is now section-scoped (stops at the next `[` header) and resolves `api_key_env = "NAME"` from the process environment. Previously the lazy `[\s\S]*?` regex crossed section boundaries: an opencode-go section with only `api_key_env` leaked the next section's inline `api_key` (cline's), producing 401s and a permanent `Err:key` badge on the OPC-G row
+
+### Tests
+- `test/opencode-go-fetcher.test.ts` — dual-account fill, account-2 key missing, HTTP error isolation, network failure
+- `test/provider-key-resolve.test.ts` — section scoping, `api_key_env` resolution, cross-section leak regression, unknown provider
+- `providers.test.ts` / `provider-contract.test.ts` / `fixtures/config.sample.toml` extended for OPC-G2 (golden row + subprocess render `OPC-G2 ... W:11%`)
+
 ## Unreleased — real ZAI quota (weekly + 5h credits, pending days on weekly)
 
 ### Added

@@ -46,6 +46,7 @@ function emptyCacheSlots(): Omit<QuotaCache, "ts" | "model"> {
 		openrouter: null,
 		openrouter2: null,
 		opencodeGo: null,
+		opencodeGo2: null,
 		cline: null,
 		zai: null,
 	};
@@ -144,6 +145,7 @@ async function main(): Promise<void> {
 			openrouter: existing?.openrouter ?? null,
 			openrouter2: existing?.openrouter2 ?? null,
 			opencodeGo: existing?.opencodeGo ?? null,
+			opencodeGo2: existing?.opencodeGo2 ?? null,
 			cline: existing?.cline ?? null,
 			zai: existing?.zai ?? null,
 			sessions,

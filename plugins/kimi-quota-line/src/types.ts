@@ -38,6 +38,7 @@ export interface QuotaCache {
 	openrouter?: RequestQuotaData | null;
 	openrouter2?: RequestQuotaData | null;
 	opencodeGo?: QuotaData | null;
+	opencodeGo2?: QuotaData | null;
 	cline?: QuotaData | null;
 	zai?: QuotaData | null;
 	sessions?: Record<string, SessionEntry>;
