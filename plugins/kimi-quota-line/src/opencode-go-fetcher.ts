@@ -17,9 +17,14 @@ interface OpenCodeGoUsageResponse {
 }
 
 let currentData: QuotaData | null = null;
+let currentData2: QuotaData | null = null;
 
 export function getOpenCodeGoData(): QuotaData | null {
 	return currentData;
+}
+
+export function getOpenCodeGo2Data(): QuotaData | null {
+	return currentData2;
 }
 
 export function isOpenCodeGoModel(modelIdOrName?: string): boolean {
@@ -36,20 +41,14 @@ function meterToPair(m: Meter | undefined): { used: number; limit: number; reset
 	};
 }
 
-export async function fetchOpenCodeGoUsage(): Promise<void> {
-	const key = readProviderApiKey("opencode-go");
-	if (!key) {
-		currentData = null;
-		return;
-	}
+async function fetchOnce(providerId: string): Promise<QuotaData | null> {
+	const key = readProviderApiKey(providerId);
+	if (!key) return null;
 	try {
 		const res = await fetch("https://opencode.ai/inference/go/v1/usage", {
 			headers: { Authorization: `Bearer ${key}`, Accept: "application/json" },
 		});
-		if (!res.ok) {
-			currentData = null;
-			return;
-		}
+		if (!res.ok) return null;
 		const json = (await res.json()) as OpenCodeGoUsageResponse;
 		const w = meterToPair(json.usage?.weekly);
 		const h = meterToPair(json.usage?.rolling);
@@ -62,7 +61,7 @@ export async function fetchOpenCodeGoUsage(): Promise<void> {
 						mResetAt: mRaw.resetsAt,
 					}
 				: {};
-		currentData = {
+		return {
 			wUsed: w.used,
 			wLimit: w.limit,
 			wResetAt: w.resetAt,
@@ -73,6 +72,15 @@ export async function fetchOpenCodeGoUsage(): Promise<void> {
 			...monthly,
 		};
 	} catch {
-		currentData = null;
+		return null;
 	}
+}
+
+export async function fetchOpenCodeGoUsage(): Promise<void> {
+	const [a, b] = await Promise.all([
+		fetchOnce("opencode-go"),
+		fetchOnce("opencode-go-2"),
+	]);
+	currentData = a;
+	currentData2 = b;
 }

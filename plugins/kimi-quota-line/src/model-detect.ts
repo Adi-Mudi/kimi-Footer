@@ -35,6 +35,7 @@ export const KNOWN_PROVIDER_PREFIXES: readonly string[] = [
 	"openrouter",
 	"openrouter-2",
 	"opencode-go",
+	"opencode-go-2",
 	"cline-pass",
 	"zai-coding-plan",
 ];
@@ -43,6 +44,7 @@ export const SHORT_LABELS: Readonly<Record<string, string>> = {
 	"kimi-code": "Kimi",
 	minimax: "MM",
 	"opencode-go": "OPC-G",
+	"opencode-go-2": "OPC-G2",
 	openrouter: "OR",
 	"openrouter-2": "OR2",
 	"cline-pass": "CL-P",

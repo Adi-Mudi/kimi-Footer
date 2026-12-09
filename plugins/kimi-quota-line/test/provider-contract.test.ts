@@ -94,6 +94,7 @@ function fullCache(): QuotaCache {
 		openrouter: { used: 42, limit: 1000 },
 		openrouter2: { used: 99, limit: 1000 },
 		opencodeGo: { wUsed: 7, wLimit: 100, wResetAt: undefined, hUsed: 3, hLimit: 100, hResetAt: undefined, hRemaining: "" },
+		opencodeGo2: { wUsed: 11, wLimit: 100, wResetAt: undefined, hUsed: 4, hLimit: 100, hResetAt: undefined, hRemaining: "" },
 		cline: {
 			mUsed: 40,
 			mLimit: 100,
@@ -120,6 +121,7 @@ describe("golden resolveForSession matrix (populated colliding modelIndex)", () 
 		["openrouter/z-ai/glm-5.3-flash", "openrouter"],
 		["openrouter-2/z-ai/glm-5.3-flash", "openrouter-2"],
 		["opencode-go/glm-5.3-flash", "opencode-go"],
+		["opencode-go-2/mimo-v2.6-flash", "opencode-go-2"],
 		["cline-pass/cline-pass/glm-5.3-flash", "cline-pass"],
 		["zai-coding-plan/glm-5.3-flash", "zai-coding-plan"],
 		["managed:zai-coding-plan/glm-5.3-flash", "zai-coding-plan"],
@@ -268,6 +270,15 @@ describe("subprocess E2E with 5-provider config.sample.toml", () => {
 			hResetAt: undefined,
 			hRemaining: "",
 		};
+		diskCache.opencodeGo2 = {
+			wUsed: 11,
+			wLimit: 100,
+			wResetAt: undefined,
+			hUsed: 4,
+			hLimit: 100,
+			hResetAt: undefined,
+			hRemaining: "",
+		};
 		writeFileSync(cachePath, JSON.stringify(diskCache));
 
 		const renderZaiPrefix = spawnSync("node", [RENDER], {
@@ -310,6 +321,21 @@ describe("subprocess E2E with 5-provider config.sample.toml", () => {
 		expect(switchedOut).toContain("OPC-G");
 		expect(switchedOut).toContain("W:7%");
 		expect(switchedOut).not.toContain("ZAI");
+const renderSwitched2 = spawnSync("node", [RENDER], {
+			env,
+			input: JSON.stringify({
+				model: "opencode-go-2/mimo-v2.6-flash",
+				cwd: "/tmp/proj",
+				sessionId: "sess_zai",
+			}),
+			encoding: "utf-8",
+			timeout: 5_000,
+		});
+		expect(renderSwitched2.status).toBe(0);
+		const switchedOut2 = strip(renderSwitched2.stdout);
+		expect(switchedOut2).toContain("OPC-G2");
+		expect(switchedOut2).toContain("W:11%");
+		expect(switchedOut2).not.toContain("OPC-G ");
 	});
 
 	it("colliding display names claim no provider; executing session wins (provider-first)", () => {

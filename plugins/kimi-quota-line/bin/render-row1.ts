@@ -108,6 +108,9 @@ function metricsFor(
 	if (providerId === "opencode-go" && cache.opencodeGo) {
 		return windowMetrics(cache.opencodeGo);
 	}
+	if (providerId === "opencode-go-2" && cache.opencodeGo2) {
+		return windowMetrics(cache.opencodeGo2);
+	}
 	if (providerId === "cline-pass" && cache.cline) {
 		return windowMetrics(cache.cline);
 	}
