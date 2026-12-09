@@ -2,6 +2,22 @@
 
 All notable changes to kimi-quota-line are recorded here. Format follows [keep-a-changelog](https://keepachangelog.com/).
 
+## Unreleased — per-session provider truth (multi-session dual accounts) + CI fix
+
+### Added
+- `src/session-wire.ts` — resolves a session's provider from its own durable record: locates `~/.kimi-code/sessions/<dir>/<sessionId>/agents/main/wire.jsonl` (via `session_index.jsonl`, then a bounded probe scan), extracts the LAST `modelAlias` from the durable `profile.bind`/`config.update` events (last one wins, `managed:` stripped), returns the provider prefix. Oversized streams (4 MB+) are read as head 64 KB + tail 512 KB windows; stat-gate skips re-reads of unchanged files.
+- Resolution chain gains a wire-truth layer between payload prefix and session cache: wire truth overrides stale/polluted SessionStart records and ambiguous display names. The layer activates once the hook has written its first `wire` snapshot; caches without it behave as before.
+- `hooks/refresh-cache.ts` maintains a stat-gated `wire` map (cap 200, LRU by `checkedAt`) for all tracked sessions on every heartbeat, so renders rarely touch the disk.
+- Tests: `test/session-wire.test.ts` (8: location tiers, last-wins, managed prefix, miss, stat-gate, switch detection, oversized tail), `test/session-provider-chain.test.ts` (6: polluted-session override, live scan fallback, session-cache fallback, payload-prefix precedence, dual-session OPC-G/OPC-G2 render, legacy no-wire behavior), `provider-contract.test.ts` subprocess E2E for two sessions with identical display names.
+
+### Fixed
+- `test/cache-roundtrip.test.ts` "renders quota bars when cache has Kimi data" expected `67%` (rounded) while commit 860ab6d floored percents to provider conventions — render emits `66%` for 80/120. Stale expectation updated; this was the single red test keeping dev CI red since the v1.3.7 merge.
+
+### Research basis (issue #15)
+- Upstream `footer.ts:529` + `modelDisplay.ts`: status payload `model` is a display name only, no provider field; open upstream gaps (#2713, #3927) do not add one.
+- Upstream `sessionExternalHooksService.ts:161`: SessionStart hook payload carries `getDefaultModelId()` — the global default model, not the session's model (why session records were polluted).
+- Official hooks doc: `SessionHeartbeat` carries no model.
+
 ## Unreleased — OPC-G2 (second OpenCode Go account) + api_key_env key fix
 
 ### Added

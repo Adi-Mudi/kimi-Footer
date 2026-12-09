@@ -24,6 +24,30 @@ The bottom row is kimi-code's built-in (context %, session id, version). **kimi-
 
 Reading the right column: `M:%` monthly consumed (when the provider reports it), `W:%` weekly consumed, `5H:%` five-hour consumed, `Req: used/limit` daily request count (OpenRouter only). ZAI reports weekly and five-hour pools only. `M:45%/12d` — the `/Nd` suffix is whole days pending until that window resets (rounded up; hidden when the provider gives no reset time or it already passed; never on `5H` or `Req:`). Order is always `M` → `W` → `5H`. Two spaces between fields. Model name is never truncated. `OPC-G2` is the second OpenCode Go account (`[providers.opencode-go-2]` in `config.toml`); it renders the same metrics as `OPC-G`, and both accounts fetch in one refresh cycle.
 
+## Multi-session provider truth
+
+Every session's footer shows that session's own provider — even in parallel
+terminals running the same model name on different accounts (e.g. `OPC-G` and
+`OPC-G2` both expose `mimo-v2.6-flash`).
+
+How it resolves, in priority order:
+
+1. Provider-prefixed model in the status payload (rare; upstream sends display names).
+2. **Session wire truth** — the session's own durable record:
+   `~/.kimi-code/sessions/<dir>/<sessionId>/agents/main/wire.jsonl` carries
+   `profile.bind` / `config.update` events with the full model alias
+   (`opencode-go-2/mimo-v2.6-flash`). The heartbeat hook keeps a
+   stat-gated snapshot in the quota cache; a render re-scans (bounded
+   first/last window) only when the file changed, so a mid-session
+   `/model` switch shows up within one render and the 300 ms status-line
+   budget is respected.
+3. Session-start record (kept as fallback only — upstream reports the global
+   default model there, so it can be wrong).
+4. Model-index lookup by exact name; ambiguous names claim nobody.
+
+The wire layer activates once the hook has written its first snapshot; older
+caches without it behave exactly as before.
+
 ## What it is, and what it is not
 
 **Is**:

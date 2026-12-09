@@ -5,9 +5,10 @@ import { join } from "node:path";
 import { withFileLock } from "../src/file-lock.js";
 
 import { QUOTA_LOCK_PATH, readQuotaCache, writeQuotaCache } from "../src/quota-cache.js";
-import { parseModelAlias } from "../src/model-detect.js";
+import { parseModelAlias, resolveProviderId } from "../src/model-detect.js";
+import { resolveSessionWire } from "../src/session-wire.js";
 import { PROVIDERS } from "../src/providers.js";
-import type { QuotaCache } from "../src/types.js";
+import type { QuotaCache, WireTruthEntry } from "../src/types.js";
 
 interface HookPayload {
 	hook_event_name?: unknown;
@@ -108,6 +109,46 @@ function buildModelIndex(): Record<string, string> {
 	return index;
 }
 
+const WIRE_TRUTH_CAP = 200;
+
+function refreshWireTruth(
+	existingWire: Record<string, WireTruthEntry> | undefined,
+	trackedSids: string[],
+	now: number,
+): Record<string, WireTruthEntry> {
+	const wireTruth: Record<string, WireTruthEntry> = { ...(existingWire ?? {}) };
+	const seen = new Set<string>();
+	for (const trackedSid of trackedSids) {
+		if (!trackedSid || seen.has(trackedSid)) continue;
+		seen.add(trackedSid);
+		const prev = wireTruth[trackedSid];
+		const scan = resolveSessionWire(
+			trackedSid,
+			prev ? { mtimeMs: prev.mtimeMs, sizeBytes: prev.sizeBytes } : undefined,
+		);
+		if (!scan) continue;
+		if (scan.status === "unchanged") {
+			wireTruth[trackedSid] = { ...prev, checkedAt: now };
+			continue;
+		}
+		if (scan.status === "fresh") {
+			wireTruth[trackedSid] = {
+				provider: scan.providerPrefix ? resolveProviderId(scan.providerPrefix) : null,
+				alias: scan.alias,
+				mtimeMs: scan.mtimeMs,
+				sizeBytes: scan.sizeBytes,
+				checkedAt: now,
+			};
+			continue;
+		}
+		if (prev) wireTruth[trackedSid] = { ...prev, checkedAt: now };
+	}
+	const entries = Object.entries(wireTruth);
+	if (entries.length <= WIRE_TRUTH_CAP) return wireTruth;
+	entries.sort((a, b) => (a[1]?.checkedAt ?? 0) - (b[1]?.checkedAt ?? 0));
+	return Object.fromEntries(entries.slice(entries.length - WIRE_TRUTH_CAP));
+}
+
 function updateSessionsMap(
 	existingSessions: QuotaCache["sessions"],
 	sid: string,
@@ -150,6 +191,7 @@ async function main(): Promise<void> {
 			zai: existing?.zai ?? null,
 			sessions,
 			modelIndex: buildModelIndex(),
+			wire: refreshWireTruth(existing?.wire, sid ? [sid, ...Object.keys(sessions)] : Object.keys(sessions), now),
 		};
 		try {
 			await withFileLock(QUOTA_LOCK_PATH, async () => {
@@ -175,6 +217,7 @@ async function main(): Promise<void> {
 		...emptyCacheSlots(),
 		sessions,
 		modelIndex: buildModelIndex(),
+		wire: refreshWireTruth(existing?.wire, sid ? [sid, ...Object.keys(sessions ?? {})] : Object.keys(sessions ?? {}), now),
 	};
 	const keyStatus: Record<string, "ok" | "key" | "api"> = {};
 	for (const p of PROVIDERS) {

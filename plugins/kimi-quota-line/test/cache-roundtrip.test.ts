@@ -275,7 +275,7 @@ describe("render-row1", () => {
 			result.stdout.includes("\x1b[91mKimi\x1b[0m");
 		expect(labelVisible).toBe(true);
 		expect(result.stdout).toContain("W:");
-		expect(result.stdout).toContain("67%");
+		expect(result.stdout).toContain("66%");
 		expect(result.stdout).toContain("5H:");
 		
 		
