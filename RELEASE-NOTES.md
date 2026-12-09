@@ -8,7 +8,7 @@ per release.
 
 ## v1.3.9-sessiontruth — 2026-12-09 — Per-session provider truth (multi-session dual accounts)
 
-**Tag**: `v1.3.9-sessiontruth` · **Branch**: `dev` · **Issue**: #15 · **PR**: pending
+**Tag**: `v1.3.9-sessiontruth` · **Branch**: `dev` · **Issue**: #15 · **PR**: #16
 
 ### Highlights
 
