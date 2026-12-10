@@ -8,7 +8,7 @@ per release.
 
 ## v1.3.10-commandcode — 2026-12-10 — CMD CommandCode quota row
 
-**Tag**: `v1.3.10-commandcode` · **Branch**: `dev` · **Issue**: #18 · **PR**: pending
+**Tag**: `v1.3.10-commandcode` · **Branch**: `dev` · **Issue**: #18 · **PR**: #19
 
 ### Highlights
 
