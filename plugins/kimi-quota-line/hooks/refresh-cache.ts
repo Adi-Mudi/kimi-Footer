@@ -50,6 +50,7 @@ function emptyCacheSlots(): Omit<QuotaCache, "ts" | "model"> {
 		opencodeGo2: null,
 		cline: null,
 		zai: null,
+		commandcode: null,
 	};
 }
 
@@ -189,6 +190,7 @@ async function main(): Promise<void> {
 			opencodeGo2: existing?.opencodeGo2 ?? null,
 			cline: existing?.cline ?? null,
 			zai: existing?.zai ?? null,
+			commandcode: existing?.commandcode ?? null,
 			sessions,
 			modelIndex: buildModelIndex(),
 			wire: refreshWireTruth(existing?.wire, sid ? [sid, ...Object.keys(sessions)] : Object.keys(sessions), now),

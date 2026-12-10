@@ -41,6 +41,7 @@ export const KNOWN_PROVIDER_PREFIXES: readonly string[] = [
 	"opencode-go-2",
 	"cline-pass",
 	"zai-coding-plan",
+	"commandcode",
 ];
 
 export const SHORT_LABELS: Readonly<Record<string, string>> = {
@@ -52,6 +53,7 @@ export const SHORT_LABELS: Readonly<Record<string, string>> = {
 	"openrouter-2": "OR2",
 	"cline-pass": "CL-P",
 	"zai-coding-plan": "ZAI",
+	commandcode: "CMD",
 };
 
 export const SHORT_LABEL_WIDTH = 4;
