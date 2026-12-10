@@ -30,6 +30,14 @@ export interface SessionEntry {
 	updatedAt: number;
 }
 
+export interface WireTruthEntry {
+	provider: string | null;
+	alias: string | null;
+	mtimeMs: number;
+	sizeBytes: number;
+	checkedAt: number;
+}
+
 export interface QuotaCache {
 	ts: number;
 	model: string | null;
@@ -38,9 +46,12 @@ export interface QuotaCache {
 	openrouter?: RequestQuotaData | null;
 	openrouter2?: RequestQuotaData | null;
 	opencodeGo?: QuotaData | null;
+	opencodeGo2?: QuotaData | null;
 	cline?: QuotaData | null;
 	zai?: QuotaData | null;
+	commandcode?: QuotaData | null;
 	sessions?: Record<string, SessionEntry>;
+	wire?: Record<string, WireTruthEntry>;
 	keyStatus?: Record<string, "ok" | "key" | "api">;
 	modelIndex?: Record<string, string>;
 }

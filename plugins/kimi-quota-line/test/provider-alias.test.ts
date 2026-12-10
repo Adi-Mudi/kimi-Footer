@@ -57,7 +57,7 @@ describe("parseModelAlias", () => {
 });
 
 describe("resolveProviderId + short labels", () => {
-	it("resolves all 7 known prefixes", () => {
+	it("resolves all 8 known prefixes", () => {
 		expect(resolveProviderId("kimi-code")).toBe("kimi-code");
 		expect(resolveProviderId("minimax")).toBe("minimax");
 		expect(resolveProviderId("openrouter")).toBe("openrouter");
@@ -65,6 +65,7 @@ describe("resolveProviderId + short labels", () => {
 		expect(resolveProviderId("opencode-go")).toBe("opencode-go");
 		expect(resolveProviderId("cline-pass")).toBe("cline-pass");
 		expect(resolveProviderId("zai-coding-plan")).toBe("zai-coding-plan");
+		expect(resolveProviderId("commandcode")).toBe("commandcode");
 	});
 
 	it("returns null for unknown prefixes", () => {
@@ -82,6 +83,7 @@ describe("resolveProviderId + short labels", () => {
 		expect(shortLabelFor("openrouter-2")).toBe("OR2");
 		expect(shortLabelFor("cline-pass")).toBe("CL-P");
 		expect(shortLabelFor("zai-coding-plan")).toBe("ZAI");
+		expect(shortLabelFor("commandcode")).toBe("CMD");
 		expect(shortLabelFor(null)).toBeNull();
 	});
 
@@ -125,6 +127,7 @@ describe("resolveActiveProviderId", () => {
 		expect(resolveActiveProviderId("openrouter/openai/gpt-6-sol", null)).toBe("openrouter");
 		expect(resolveActiveProviderId("opencode-go/mimo-v2.6-flash", null)).toBe("opencode-go");
 		expect(resolveActiveProviderId("cline-pass/cline-pass/muse", null)).toBe("cline-pass");
+		expect(resolveActiveProviderId("commandcode/deepseek-v4-pro", null)).toBe("commandcode");
 	});
 
 	it("mid-session switch follows payload bare name of a different known provider", () => {

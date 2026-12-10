@@ -6,6 +6,93 @@ per release.
 
 ---
 
+## v1.3.10-commandcode — 2026-12-10 — CMD CommandCode quota row
+
+**Tag**: `v1.3.10-commandcode` · **Branch**: `dev` · **Issue**: #18 · **PR**: #19
+
+### Highlights
+
+- New `CMD` status-row for the `commandcode` provider: monthly credits consumed vs remaining (`M:%/Nd`), weekly and five-hour credit windows (`W:%/Nd`, `5H:%`) with the shared pace-color traffic lights.
+- New `src/commandcode-fetcher.ts` reads the CommandCode alpha usage endpoints (`whoami`, `billing/credits`, `billing/subscriptions`, `usage/summary` on `https://api.commandcode.ai`) with the key from `config.toml [providers.commandcode]`. Sections fail open — a missing window or summary hides only that segment.
+- Full wiring: registry entry, `QuotaCache.commandcode` slot, `KNOWN_PROVIDER_PREFIXES`/`SHORT_LABELS` (`commandcode` → `CMD`), `metricsFor` render branch, SessionStart cache carryover.
+
+### Verification
+
+- typecheck + lint PASS · unit (new fetcher 10/10 + contract/providers/alias/key-resolve suites green) · build + stress PASS
+- Live endpoint e2e (real key): 4/4 alpha endpoints HTTP 200; GOAT plan windows `5H:0.097/14`, `W:0.097/35`, monthly remaining 69.90 — `CMD` row renders `M:0%/30d  W:0%/6d  5H:0%`
+
+---
+
+## v1.3.9-sessiontruth — 2026-12-09 — Per-session provider truth (multi-session dual accounts)
+
+**Tag**: `v1.3.9-sessiontruth` · **Branch**: `dev` · **Issue**: #15 · **PR**: #16
+
+### Highlights
+
+- Every session's footer now shows that session's OWN provider — correct `OPC-G` vs `OPC-G2` in parallel terminals running the same model name on the two accounts, and correct rows after mid-session `/model` switches.
+- New `src/session-wire.ts`: reads the session's durable record (`agents/main/wire.jsonl` `profile.bind`/`config.update` events, last `modelAlias` wins) located via `session_index.jsonl` with a bounded probe-scan fallback; stat-gated + window-capped to respect the 300 ms status-line budget.
+- Resolution chain: payload prefix → session wire truth → session-start record (demoted — upstream reports the global default model there) → model-index → ambiguous. Research evidence in issue #15 (upstream `footer.ts`, `sessionExternalHooksService.ts`, official hooks docs).
+- `hooks/refresh-cache.ts` keeps a stat-gated `wire` map (LRU cap 200) so renders rarely touch the disk.
+- **CI fix**: stale `cache-roundtrip` expectation (67% → 66%, floor convention since 860ab6d) — the single red test keeping dev CI red since the v1.3.7 merge.
+
+### Verification
+
+- typecheck + lint PASS · unit 304/317 (13 pre-existing `git-footer` local-env failures only; `cache-roundtrip` now green) · stress 5/5 · build PASS
+- Live multi-session e2e (real endpoints): session A `OPC-G mimo-v2.6-flash M:98%/7d W:34%/5d 5H:2%`, session B `OPC-G2 mimo-v2.6-flash M:0%/31d W:0%/5d 5H:0%`; mid-session switch to account 2 flipped A to `OPC-G2 gpt-6-luna` within one render; heartbeat reconciled.
+- Independent CLI verification dispatched (antigravity / cline / opencode) per user request.
+
+---
+
+## v1.3.8-opcg2 — 2026-12-09 — OPC-G2 second account + api_key_env key fix
+
+**Tag**: `v1.3.8-opcg2` · **Branch**: `dev` · **Issue**: #13 · **PR**: #14
+
+### Highlights
+
+- `opencode-go-2` registered end-to-end: `OPC-G2` label, `opencodeGo2` cache slot, `metricsFor` render branch, `modelIndex` routing; renders `OPC-G2  <model>  M:%/Nd  W:%/Wd  5H:%`.
+- `fetchOpenCodeGoUsage` fetches both accounts per cycle (OR2 pattern: account-2 provider entry has a noop fetch; its data is filled by the opencode-go cycle).
+- **Fix**: `readProviderApiKey` leaked keys across TOML section boundaries — opencode-go sections carry `api_key_env` only, so the lazy regex ran into cline's inline `api_key` (401 → permanent `Err:key` on OPC-G). Now section-scoped with `api_key_env` → `process.env` fallback. OPC-G returns to live metrics.
+
+### Verification
+
+- typecheck PASS · unit 288/302 (14 pre-existing: 13 `git-footer` env + 1 `cache-roundtrip`, clean-tree A/B confirmed) · stress 5/5 (p99 48.7 ms) · build PASS · live e2e on real endpoints: both accounts fetched, `OPC-G2` row renders, `OPC-G` recovered.
+
+---
+
+## v1.3.7-zai — 2026-11-29 — Real ZAI quota (weekly + 5h, pending days)
+
+**Tag**: `v1.3.7-zai` · **Branch**: `dev` · **PR**: #12
+
+### Highlights
+
+- `src/zai-fetcher.ts` fetches `https://api.z.ai/api/monitor/usage/quota/limit` (coding-plan key from `config.toml`); live-verified on a real Lite account before implementation.
+- Window mapping: `unit:6 number:1` → weekly, `unit:3 number:5` → 5-hour; credits `currentValue`/`usage` → used/limit; `nextResetTime` epoch ms → ISO reset. No monthly pool exists — ZAI shows `W:%/Nd  5H:%` only.
+- Failure-tolerant: 4 s timeout, 60 s cooldown on 401/403/404/429/malformed JSON; missing key degrades to the label-only footer; `Err:key` / `Err:api` badges now apply.
+- README, CHANGELOG updated; plugin + manifest version 1.3.6 → 1.3.7.
+
+### Verification
+
+- typecheck PASS · unit 269/282 (13 pre-existing `git-footer.test.ts` env failures, clean-tree A/B confirmed) · stress 5/5 · build PASS · full live e2e through built hook + render: `ZAI  glm-5.3  W:69%/3d  5H:8%`.
+
+---
+
+## v1.3.6-pendingdays — 2026-11-29 — Pending days on monthly/weekly
+
+**Tag**: `v1.3.6-pendingdays` · **Branch**: `dev` · **PR**: #10
+
+### Highlights
+
+- `daysUntilReset()` in `src/helpers.ts` — whole days (ceil) until a reset timestamp; `null` on missing or expired input.
+- Right zone renders `M:45%/12d  W:67%/3d  5H:20%` — suffix rides inside the metric's own color run; hidden when the provider gives no reset time or it already passed; `5H` and OpenRouter `Req:` never suffixed.
+- Render-layer only: no fetcher, cache-schema, or API changes.
+- README mockups + right-column reading guide updated; CHANGELOG entry added; plugin + manifest version 1.3.5 → 1.3.6.
+
+### Verification
+
+- typecheck PASS · unit 261/274 (13 pre-existing `git-footer.test.ts` env failures, clean-tree A/B confirmed; excluded per v1.3.5 notes) · stress 5/5 · build PASS · live render verified on built `dist/`.
+
+---
+
 ## v1.3.5-clinepass — 2026-11-27 — CL-P quota, /model switch & ZAI
 
 **Tag**: `v1.3.5-clinepass` · **Branch**: `dev` · **PRs**: #4, #5, #6, #7

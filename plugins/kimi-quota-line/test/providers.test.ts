@@ -4,8 +4,10 @@ import { fetchMinimaxUsage, getMinimaxData } from "../src/minimax-fetcher.js";
 import {
 	PROVIDERS,
 	clineProvider,
+	commandcodeProvider,
 	kimiProvider,
 	minimaxProvider,
+	opencodeGo2Provider,
 	opencodeGoProvider,
 	openrouter2Provider,
 	openrouterProvider,
@@ -21,8 +23,10 @@ describe("provider registry", () => {
 			"openrouter",
 			"openrouter-2",
 			"opencode-go",
+			"opencode-go-2",
 			"cline-pass",
 			"zai-coding-plan",
+			"commandcode",
 		]);
 	});
 
@@ -39,8 +43,10 @@ describe("provider registry", () => {
 		expect(openrouterProvider.cacheKey).toBe("openrouter");
 		expect(openrouter2Provider.cacheKey).toBe("openrouter2");
 		expect(opencodeGoProvider.cacheKey).toBe("opencodeGo");
+		expect(opencodeGo2Provider.cacheKey).toBe("opencodeGo2");
 		expect(clineProvider.cacheKey).toBe("cline");
 		expect(zaiProvider.cacheKey).toBe("zai");
+		expect(commandcodeProvider.cacheKey).toBe("commandcode");
 	});
 
 	it("shortLabel matches locked design", () => {
@@ -49,17 +55,21 @@ describe("provider registry", () => {
 		expect(openrouterProvider.shortLabel).toBe("OR");
 		expect(openrouter2Provider.shortLabel).toBe("OR2");
 		expect(opencodeGoProvider.shortLabel).toBe("OPC-G");
+		expect(opencodeGo2Provider.shortLabel).toBe("OPC-G2");
 		expect(clineProvider.shortLabel).toBe("CL-P");
 		expect(zaiProvider.shortLabel).toBe("ZAI");
+		expect(commandcodeProvider.shortLabel).toBe("CMD");
 	});
 
 	it("aliasPrefixes cover all known prefixes", () => {
 		const prefixes = PROVIDERS.flatMap((p) => p.aliasPrefixes).sort();
 		expect(prefixes).toEqual([
 			"cline-pass",
+			"commandcode",
 			"kimi-code",
 			"minimax",
 			"opencode-go",
+			"opencode-go-2",
 			"openrouter",
 			"openrouter-2",
 			"zai-coding-plan",
@@ -71,9 +81,12 @@ describe("provider registry", () => {
 		expect(kimiProvider.matches("K3-256k")).toBe(true);
 		expect(minimaxProvider.matches("minimax-m2")).toBe(true);
 		expect(opencodeGoProvider.matches("opencode-go/kimi-k3")).toBe(true);
+		expect(opencodeGo2Provider.matches("opencode-go-2/mimo-v2.6-flash")).toBe(true);
 		expect(openrouterProvider.matches("openrouter/anthropic/claude-opus-4.8")).toBe(true);
 		expect(clineProvider.matches("cline-pass/cline-pass/muse")).toBe(true);
 		expect(zaiProvider.matches("zai-coding-plan/glm-5.3-flash")).toBe(true);
+		expect(commandcodeProvider.matches("commandcode/deepseek-v4-pro")).toBe(true);
+		expect(commandcodeProvider.matches("kimi-code/k3")).toBe(false);
 	});
 
 	it("heartbeat assembly fills provider fields in order", () => {
@@ -85,8 +98,10 @@ describe("provider registry", () => {
 			openrouter: null,
 			openrouter2: null,
 			opencodeGo: null,
+			opencodeGo2: null,
 			cline: null,
 			zai: null,
+			commandcode: null,
 		} as QuotaCache;
 		const filled: string[] = [];
 		for (const p of PROVIDERS) {
@@ -97,7 +112,17 @@ describe("provider registry", () => {
 			}
 			filled.push(key);
 		}
-		expect(filled).toEqual(["kimi", "minimax", "openrouter", "openrouter2", "opencodeGo", "cline", "zai"]);
+		expect(filled).toEqual([
+			"kimi",
+			"minimax",
+			"openrouter",
+			"openrouter2",
+			"opencodeGo",
+			"opencodeGo2",
+			"cline",
+			"zai",
+			"commandcode",
+		]);
 		expect(Object.keys(cache)).toEqual([
 			"ts",
 			"model",
@@ -106,8 +131,10 @@ describe("provider registry", () => {
 			"openrouter",
 			"openrouter2",
 			"opencodeGo",
+			"opencodeGo2",
 			"cline",
 			"zai",
+			"commandcode",
 		]);
 	});
 });

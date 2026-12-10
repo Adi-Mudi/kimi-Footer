@@ -1,3 +1,6 @@
+import { resolveSessionWire } from "./session-wire.js";
+import type { WireTruthEntry } from "./types.js";
+
 export function isKimiModel(modelIdOrName?: string): boolean {
 	const id = (modelIdOrName ?? "").toString().toLowerCase();
 	if (id.includes("kimi")) return true;
@@ -35,18 +38,22 @@ export const KNOWN_PROVIDER_PREFIXES: readonly string[] = [
 	"openrouter",
 	"openrouter-2",
 	"opencode-go",
+	"opencode-go-2",
 	"cline-pass",
 	"zai-coding-plan",
+	"commandcode",
 ];
 
 export const SHORT_LABELS: Readonly<Record<string, string>> = {
 	"kimi-code": "Kimi",
 	minimax: "MM",
 	"opencode-go": "OPC-G",
+	"opencode-go-2": "OPC-G2",
 	openrouter: "OR",
 	"openrouter-2": "OR2",
 	"cline-pass": "CL-P",
 	"zai-coding-plan": "ZAI",
+	commandcode: "CMD",
 };
 
 export const SHORT_LABEL_WIDTH = 4;
@@ -210,16 +217,63 @@ function lookupModelIndexExact(
 	return null;
 }
 
+export function parseProviderPrefs(
+	raw: string | undefined,
+): Map<string, string> {
+	const map = new Map<string, string>();
+	if (!raw) return map;
+	for (const pair of raw.split(",")) {
+		const eq = pair.indexOf("=");
+		if (eq <= 0) continue;
+		const name = pair.slice(0, eq).trim().toLowerCase();
+		const pid = resolveProviderId(pair.slice(eq + 1).trim());
+		if (name && pid) map.set(name, pid);
+	}
+	return map;
+}
+
+export function applyProviderPreference(
+	payloadModel: string,
+	prefs: Map<string, string>,
+): string {
+	const alias = parseModelAlias(payloadModel);
+	if (alias.provider && resolveProviderId(alias.provider)) return payloadModel;
+	const owner = prefs.get(payloadModel.trim().toLowerCase());
+	return owner ? `${owner}/${payloadModel}` : payloadModel;
+}
+
+type SessionCacheShape = {
+	model?: string | null;
+	sessions?: Record<string, { model: string | null; provider?: string | null; updatedAt?: number }>;
+	modelIndex?: Record<string, string>;
+	wire?: Record<string, WireTruthEntry>;
+} | null | undefined;
+
+function wireProviderId(cache: SessionCacheShape, sessionId: string | null | undefined): string | null {
+	if (!sessionId || !cache?.wire) return null;
+	const truth = cache?.wire?.[sessionId];
+	const known = truth ? { mtimeMs: truth.mtimeMs, sizeBytes: truth.sizeBytes } : undefined;
+	const scan = resolveSessionWire(sessionId, known);
+	if (!scan) return null;
+	if (scan.status === "unchanged") return truth?.provider ?? null;
+	if (scan.status === "fresh") {
+		return scan.providerPrefix ? resolveProviderId(scan.providerPrefix) : null;
+	}
+	return null;
+}
+
 export function resolveForSession(
 	payloadModel: string,
-	cache: { model?: string | null; sessions?: Record<string, { model: string | null; provider?: string | null; updatedAt?: number }>; modelIndex?: Record<string, string> } | null | undefined,
+	cache: SessionCacheShape,
 	sessionId: string | null | undefined,
 ): string | null {
 	const a = parseModelAlias(payloadModel);
 	const fromSession = sessionCacheModel(cache, sessionId);
+	const wire = wireProviderId(cache, sessionId);
 	if (a.provider) {
 		const pid = resolveProviderId(a.provider);
 		if (pid) return pid;
+		if (wire) return wire;
 		if (fromSession) {
 			const s = parseModelAlias(fromSession);
 			if (s.provider && s.name.trim().toLowerCase() === payloadModel.trim().toLowerCase()) {
@@ -229,6 +283,7 @@ export function resolveForSession(
 		}
 		return lookupModelIndexExact(cache?.modelIndex, payloadModel);
 	}
+	if (wire) return wire;
 	if (fromSession && sameModelName(payloadModel, fromSession)) {
 		const s = parseModelAlias(fromSession);
 		if (s.provider) {

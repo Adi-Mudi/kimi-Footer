@@ -10,11 +10,14 @@ function configPath(): string {
 export function readProviderApiKey(providerId: string): string | null {
 	try {
 		const raw = readFileSync(configPath(), "utf-8");
-		const re = new RegExp(
-			`\\[providers\\.${providerId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\][\\s\\S]*?api_key\\s*=\\s*"([^"]+)"`,
-		);
-		const m = raw.match(re);
-		return m?.[1] ?? null;
+		const esc = providerId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+		const section = raw.match(new RegExp(`\\[providers\\.${esc}\\]([^\\[]*)`))?.[1];
+		if (!section) return null;
+		const inline = section.match(/api_key\s*=\s*"([^"]+)"/);
+		if (inline) return inline[1];
+		const envName = section.match(/api_key_env\s*=\s*"([^"]+)"/);
+		if (envName) return process.env[envName[1]] ?? null;
+		return null;
 	} catch {
 		return null;
 	}

@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -94,6 +94,7 @@ function fullCache(): QuotaCache {
 		openrouter: { used: 42, limit: 1000 },
 		openrouter2: { used: 99, limit: 1000 },
 		opencodeGo: { wUsed: 7, wLimit: 100, wResetAt: undefined, hUsed: 3, hLimit: 100, hResetAt: undefined, hRemaining: "" },
+		opencodeGo2: { wUsed: 11, wLimit: 100, wResetAt: undefined, hUsed: 4, hLimit: 100, hResetAt: undefined, hRemaining: "" },
 		cline: {
 			mUsed: 40,
 			mLimit: 100,
@@ -107,6 +108,7 @@ function fullCache(): QuotaCache {
 			hRemaining: "",
 		},
 		zai: null,
+		commandcode: null,
 		modelIndex: PARSED.modelIndex,
 	};
 }
@@ -120,9 +122,12 @@ describe("golden resolveForSession matrix (populated colliding modelIndex)", () 
 		["openrouter/z-ai/glm-5.3-flash", "openrouter"],
 		["openrouter-2/z-ai/glm-5.3-flash", "openrouter-2"],
 		["opencode-go/glm-5.3-flash", "opencode-go"],
+		["opencode-go-2/mimo-v2.6-flash", "opencode-go-2"],
 		["cline-pass/cline-pass/glm-5.3-flash", "cline-pass"],
 		["zai-coding-plan/glm-5.3-flash", "zai-coding-plan"],
 		["managed:zai-coding-plan/glm-5.3-flash", "zai-coding-plan"],
+		["commandcode/deepseek-v4-pro", "commandcode"],
+		["managed:commandcode/kimi-k3", "commandcode"],
 	])("known prefix %s resolves to %s", (payload, expected) => {
 		expect(resolveForSession(payload, cache, null)).toBe(expected);
 	});
@@ -164,6 +169,93 @@ describe("golden resolveForSession matrix (populated colliding modelIndex)", () 
 		expect(line).toMatch(/^ZAI {3}glm-5\.3-flash$/);
 		expect(line).not.toContain("OR");
 		expect(line).not.toContain("Req:");
+	});
+
+	it("renders ZAI weekly pending days + 5h credits when zai data exists", () => {
+		const zaiCache: QuotaCache = {
+			...cache,
+			zai: {
+				wUsed: 6848,
+				wLimit: 10000,
+				wResetAt: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+				hUsed: 124,
+				hLimit: 2000,
+				hResetAt: new Date(Date.now() + 3_600_000).toISOString(),
+				hRemaining: "",
+			},
+		};
+		const line = strip(buildRightZone("zai-coding-plan/glm-5.3-flash", zaiCache, true, 0) ?? "");
+		expect(line).toMatch(/^ZAI {3}glm-5\.3-flash {2}W:68%\/\d+d {2}5H:6%$/);
+		expect(line).not.toContain("M:");
+		expect(line).not.toContain("Req:");
+	});
+
+	it("never leaks zai credits into other providers' rows", () => {
+		const zaiCache: QuotaCache = {
+			...cache,
+			zai: {
+				wUsed: 6848,
+				wLimit: 10000,
+				wResetAt: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+				hUsed: 124,
+				hLimit: 2000,
+				hResetAt: new Date(Date.now() + 3_600_000).toISOString(),
+				hRemaining: "",
+			},
+		};
+		const kimiLine = strip(buildRightZone("kimi-code/k3", zaiCache, true, 0) ?? "");
+		expect(kimiLine).toContain("W:10%");
+		expect(kimiLine).not.toContain("68%");
+	});
+
+	it("renders CMD label for commandcode without leaking other metrics", () => {
+		const line = strip(buildRightZone("commandcode/deepseek-v4-pro", cache, true, 0) ?? "");
+		expect(line).toMatch(/^CMD {3}deepseek-v4-pro/);
+		expect(line).not.toContain("OR");
+		expect(line).not.toContain("Req:");
+		expect(line).not.toContain("ZAI");
+	});
+
+	it("renders CMD monthly + weekly + 5h metrics when commandcode data exists", () => {
+		const cmdCache: QuotaCache = {
+			...cache,
+			commandcode: {
+				mUsed: 0.089,
+				mLimit: 69.989,
+				mResetAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+				wUsed: 0.097,
+				wLimit: 35,
+				wResetAt: new Date(Date.now() + 6 * 86_400_000).toISOString(),
+				hUsed: 0.097,
+				hLimit: 14,
+				hResetAt: new Date(Date.now() + 3_600_000).toISOString(),
+				hRemaining: "",
+			},
+		};
+		const line = strip(buildRightZone("commandcode/deepseek-v4-pro", cmdCache, true, 0) ?? "");
+		expect(line).toMatch(/^CMD {3}deepseek-v4-pro {2}M:0%\/30d {2}W:0%\/6d {2}5H:0%$/);
+		expect(line).not.toContain("Req:");
+	});
+
+	it("never leaks commandcode credits into other providers' rows", () => {
+		const cmdCache: QuotaCache = {
+			...cache,
+			commandcode: {
+				wUsed: 20,
+				wLimit: 35,
+				wResetAt: new Date(Date.now() + 6 * 86_400_000).toISOString(),
+				hUsed: 5,
+				hLimit: 14,
+				hResetAt: new Date(Date.now() + 3_600_000).toISOString(),
+				hRemaining: "",
+			},
+		};
+		const kimiLine = strip(buildRightZone("kimi-code/k3", cmdCache, true, 0) ?? "");
+		expect(kimiLine).toContain("W:10%");
+		expect(kimiLine).not.toContain("57%");
+		const zaiLine = strip(buildRightZone("zai-coding-plan/glm-5.3-flash", cmdCache, true, 0) ?? "");
+		expect(zaiLine).not.toContain("57%");
+		expect(zaiLine).not.toContain("36%");
 	});
 });
 
@@ -231,6 +323,15 @@ describe("subprocess E2E with 5-provider config.sample.toml", () => {
 			hResetAt: undefined,
 			hRemaining: "",
 		};
+		diskCache.opencodeGo2 = {
+			wUsed: 11,
+			wLimit: 100,
+			wResetAt: undefined,
+			hUsed: 4,
+			hLimit: 100,
+			hResetAt: undefined,
+			hRemaining: "",
+		};
 		writeFileSync(cachePath, JSON.stringify(diskCache));
 
 		const renderZaiPrefix = spawnSync("node", [RENDER], {
@@ -273,5 +374,189 @@ describe("subprocess E2E with 5-provider config.sample.toml", () => {
 		expect(switchedOut).toContain("OPC-G");
 		expect(switchedOut).toContain("W:7%");
 		expect(switchedOut).not.toContain("ZAI");
+const renderSwitched2 = spawnSync("node", [RENDER], {
+			env,
+			input: JSON.stringify({
+				model: "opencode-go-2/mimo-v2.6-flash",
+				cwd: "/tmp/proj",
+				sessionId: "sess_zai",
+			}),
+			encoding: "utf-8",
+			timeout: 5_000,
+		});
+		expect(renderSwitched2.status).toBe(0);
+		const switchedOut2 = strip(renderSwitched2.stdout);
+		expect(switchedOut2).toContain("OPC-G2");
+		expect(switchedOut2).toContain("W:11%");
+		expect(switchedOut2).not.toContain("OPC-G ");
+	});
+
+	it("two sessions with the same display name resolve to their own accounts via wire truth", () => {
+		const SID_A = "session_aaaaaaaa-1111-4222-8333-444444444444";
+		const SID_B = "session_bbbbbbbb-2222-4333-8444-555555555555";
+		const env = { ...process.env, KIMI_CODE_HOME: tmpDir, XDG_RUNTIME_DIR: tmpDir };
+		const wireA = JSON.stringify({
+			type: "profile.bind",
+			agentId: "main",
+			modelAlias: "opencode-go/mimo-v2.6-flash",
+			thinkingEffort: "high",
+			systemPrompt: "x",
+		});
+		const wireB = JSON.stringify({
+			type: "profile.bind",
+			agentId: "main",
+			modelAlias: "opencode-go-2/mimo-v2.6-flash",
+			thinkingEffort: "high",
+			systemPrompt: "x",
+		});
+		for (const [sid, line] of [
+			[SID_A, wireA],
+			[SID_B, wireB],
+		] as const) {
+			const dir = join(tmpDir, "sessions", `wd_${sid.slice(8, 14)}`, sid, "agents", "main");
+			mkdirSync(dir, { recursive: true });
+			writeFileSync(join(dir, "wire.jsonl"), line, "utf-8");
+		}
+
+		const start = spawnSync("node", [REFRESH], {
+			env,
+			input: JSON.stringify({ hook_event_name: "SessionStart", session_id: SID_A }),
+			encoding: "utf-8",
+			timeout: 5_000,
+		});
+		expect(start.status).toBe(0);
+
+		const cachePath = join(tmpDir, "kimi-quota-line-quota-cache.json");
+		const diskCache = JSON.parse(readFileSync(cachePath, "utf-8")) as QuotaCache;
+		diskCache.opencodeGo = {
+			wUsed: 7,
+			wLimit: 100,
+			wResetAt: undefined,
+			hUsed: 3,
+			hLimit: 100,
+			hResetAt: undefined,
+			hRemaining: "",
+		};
+		diskCache.opencodeGo2 = {
+			wUsed: 11,
+			wLimit: 100,
+			wResetAt: undefined,
+			hUsed: 4,
+			hLimit: 100,
+			hResetAt: undefined,
+			hRemaining: "",
+		};
+		diskCache.wire = {
+			[SID_A]: {
+				provider: "opencode-go",
+				alias: "opencode-go/mimo-v2.6-flash",
+				mtimeMs: 0,
+				sizeBytes: 0,
+				checkedAt: Date.now(),
+			},
+			[SID_B]: {
+				provider: "opencode-go-2",
+				alias: "opencode-go-2/mimo-v2.6-flash",
+				mtimeMs: 0,
+				sizeBytes: 0,
+				checkedAt: Date.now(),
+			},
+		};
+		writeFileSync(cachePath, JSON.stringify(diskCache));
+
+		const renderA = spawnSync("node", [RENDER], {
+			env,
+			input: JSON.stringify({ model: "mimo-v2.6-flash", cwd: "/tmp/proj", sessionId: SID_A }),
+			encoding: "utf-8",
+			timeout: 5_000,
+		});
+		expect(renderA.status).toBe(0);
+		const outA = strip(renderA.stdout);
+		expect(outA).toContain("OPC-G ");
+		expect(outA).toContain("W:7%");
+		expect(outA).not.toContain("OPC-G2");
+
+		const renderB = spawnSync("node", [RENDER], {
+			env,
+			input: JSON.stringify({ model: "mimo-v2.6-flash", cwd: "/tmp/proj", sessionId: SID_B }),
+			encoding: "utf-8",
+			timeout: 5_000,
+		});
+		expect(renderB.status).toBe(0);
+		const outB = strip(renderB.stdout);
+		expect(outB).toContain("OPC-G2");
+		expect(outB).toContain("W:11%");
+		expect(outB).not.toContain("OPC-G ");
+	});
+
+	it("colliding display names claim no provider; executing session wins (provider-first)", () => {
+		const TOML_KEY = "api_key";
+		const OR_KEY = "or-test";
+		const ZAI_KEY = "zai-test";
+		const collideDir = mkdtempSync(join(tmpdir(), "kql-collide-"));
+		writeFileSync(
+			join(collideDir, "config.toml"),
+			[
+				"[providers.openrouter]",
+				`${TOML_KEY} = "${OR_KEY}"`,
+				"",
+				"[providers.zai-coding-plan]",
+				`${TOML_KEY} = "${ZAI_KEY}"`,
+				"",
+				"[models.\"openrouter/z-ai/glm-5.3\"]",
+				"provider = \"openrouter\"",
+				"model = \"z-ai/glm-5.3\"",
+				"display_name = \"GLM-5.3\"",
+				"",
+				"[models.\"zai-coding-plan/glm-5.3\"]",
+				"provider = \"zai-coding-plan\"",
+				"model = \"glm-5.3\"",
+				"display_name = \"GLM-5.3\"",
+			].join("\n"),
+			"utf-8",
+		);
+		const collideEnv = { ...process.env, KIMI_CODE_HOME: collideDir, XDG_RUNTIME_DIR: collideDir };
+		const start = spawnSync("node", [REFRESH], {
+			env: collideEnv,
+			input: JSON.stringify({
+				hook_event_name: "SessionStart",
+				session_id: "sess_glm",
+				model: { provider: "zai-coding-plan", model: "glm-5.3" },
+			}),
+			encoding: "utf-8",
+			timeout: 5_000,
+		});
+		expect(start.status).toBe(0);
+
+		const diskCache = JSON.parse(
+			readFileSync(join(collideDir, "kimi-quota-line-quota-cache.json"), "utf-8"),
+		) as QuotaCache;
+		expect(diskCache.modelIndex?.["GLM-5.3"]).toBeUndefined();
+		expect(diskCache.modelIndex?.["zai-coding-plan/glm-5.3"]).toBe("zai-coding-plan");
+		expect(diskCache.sessions?.sess_glm?.provider).toBe("zai-coding-plan");
+
+		const noSession = spawnSync("node", [RENDER], {
+			env: collideEnv,
+			input: JSON.stringify({ model: "GLM-5.3", cwd: "/tmp/proj" }),
+			encoding: "utf-8",
+			timeout: 5_000,
+		});
+		const noSessionOut = strip(noSession.stdout);
+		expect(noSessionOut).toContain("GLM-5.3");
+		expect(noSessionOut).not.toContain("OR");
+		expect(noSessionOut).not.toContain("Req:");
+
+		const withSession = spawnSync("node", [RENDER], {
+			env: collideEnv,
+			input: JSON.stringify({ model: "GLM-5.3", cwd: "/tmp/proj", sessionId: "sess_glm" }),
+			encoding: "utf-8",
+			timeout: 5_000,
+		});
+		const withSessionOut = strip(withSession.stdout);
+		expect(withSessionOut).toContain("ZAI");
+		expect(withSessionOut).toContain("GLM-5.3");
+		expect(withSessionOut).not.toContain("OR");
+
+		rmSync(collideDir, { recursive: true, force: true });
 	});
 });

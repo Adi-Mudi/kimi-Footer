@@ -10,7 +10,7 @@ Guidance for AI sessions working in this directory.
   - `quota-cache.ts` — quota cache file read/write (lock-protected at call sites; atomic tmp+rename writes)
   - `file-lock.ts` — `withFileLock` advisory file lock helper (exclusive-create `wx` acquisition, no TOCTOU)
   - `git-cache.ts` — mtime-keyed git cache (`.git/HEAD` + `.git/index` mtimes + maxAge). Atomic tmp+rename writes. Never TTL-only.
-  - `model-detect.ts` — pure model-name detectors (`isKimiModel` / `isMinimaxModel`) + provider-alias resolution (`parseModelAlias`, `resolveActiveProviderId`, `KNOWN_PROVIDER_PREFIXES`). No I/O. The only model-detection import allowed in `bin/`.
+  - `model-detect.ts` — model-name detectors (`isKimiModel` / `isMinimaxModel`) + provider-alias resolution (`parseModelAlias`, `resolveActiveProviderId`, `KNOWN_PROVIDER_PREFIXES`). The only model-detection import allowed in `bin/`. Read-only I/O via `session-wire.ts` (session wire truth) — bounded, stat-gated.
   - `helpers.ts` — pace-color (`weeklyPaceColor` 168 h, `monthlyPaceColor` 720 h / 24 h grace, `sessionPaceColor` 5 h) + statusFg + formatRemaining (no bars, no pace-hours text)
   - `label-blink.ts` — pure ANSI blink helpers (`BLINK_QUARTER_PERIOD_MS`, `pickBlinkPhase`, `formatProviderLabel`, `formatBlinkingSegment`, `formatWorktreeMarker`). Imports only from `./types.js`.
   - `kimi-fetcher.ts` — Kimi API fetch + module-level `currentData`. Monthly: `usages.limit_month_total` / `limit_month_code` (`used_ratio` → `mUsed`/`mLimit=100`).
@@ -18,7 +18,8 @@ Guidance for AI sessions working in this directory.
   - `opencode-go-fetcher.ts` — OpenCode Go usage (rolling/weekly/monthly percent meters). Monthly kept when `usage.monthly.percent` is a number.
   - `cline-fetcher.ts` — Cline Pass usage-limits fetch (`https://api.cline.bot/api/v1/users/me/plan/usage-limits` via `readProviderApiKey("cline-pass")`) + module-level `currentData` (monthly/weekly/five_hour `percentUsed` + `resetsAt`, 4 s timeout, 60 s cooldown).
   - `providers.ts` — provider registry (`QuotaProvider` entries wrapping the fetchers, each declaring `aliasPrefixes`). Hook-side only: `bin/` must not import it (it transitively pulls the fetchers' credential reads) — the render resolves prefixes via the pure `KNOWN_PROVIDER_PREFIXES` table instead. To add a provider, see its header doc.
-  - `git-footer.ts` — git branch + dirty count. ONE bounded `git --no-optional-locks status --porcelain=v2 --branch` subprocess on mtime-cache miss (300 ms timeout). Worktree detection reads `.git` directly (no subprocess). Branch prefers kimi-code's stdin `gitBranch`.
+  - `git-footer.ts` — git branch + dirty count.
+  - `session-wire.ts` — per-session provider truth: locates the session dir (`session_index.jsonl` first, bounded probe fallback), reads durable `profile.bind`/`config.update` events from `agents/main/wire.jsonl`, LAST `modelAlias` wins, `managed:` stripped. Stat-gated; head 64 KB + tail 512 KB windows for streams over 4 MB. Read-only. ONE bounded `git --no-optional-locks status --porcelain=v2 --branch` subprocess on mtime-cache miss (300 ms timeout). Worktree detection reads `.git` directly (no subprocess). Branch prefers kimi-code's stdin `gitBranch`.
   - `sunset-dir.ts` — sunset gradient folder styling
   - `width.ts` — terminal width detection
 - `hooks/` — entry points invoked by kimi-code, built to `dist/hooks/` by `tsc`.
@@ -51,7 +52,7 @@ The five hard rules below are enforced by `test/architecture.test.ts`. Do not vi
 1. **Render is read-only.** `bin/render-row1.ts` must not call `fetch`, must not write files, must not spawn subprocesses itself. It reads the quota cache, the stdin payload, and the mtime-keyed git cache only.
 2. **Hooks do I/O.** `hooks/refresh-cache.ts` may call APIs, write caches, block up to 30 s. It is the only layer that talks to Kimi/MiniMax.
 3. **`bin/` must not import the fetcher modules.** The fetchers read `auth.json` at module init; importing even a pure function from them pulls the credential read into every render. Model detection comes from `src/model-detect.ts` only. The same applies to the provider registry `src/providers.ts`, which imports the fetchers.
-4. **Source modules stay pure — except the cache/git modules.** Anything in `src/` (except `src/quota-cache.ts`, `src/git-cache.ts`, `src/file-lock.ts`, `src/git-footer.ts`) must not import `node:fs`, `node:child_process`, or `fetch`. `src/git-footer.ts` spawns ONE bounded git subprocess on mtime-cache miss by design.
+4. **Source modules stay pure — except the cache/git/session-wire modules.** Anything in `src/` (except `src/quota-cache.ts`, `src/git-cache.ts`, `src/file-lock.ts`, `src/git-footer.ts`, `src/session-wire.ts`) must not import `node:fs`, `node:child_process`, or `fetch`. `src/git-footer.ts` spawns ONE bounded git subprocess on mtime-cache miss by design. `src/session-wire.ts` does READ-ONLY, stat-gated filesystem access (session_index.jsonl + per-session wire.jsonl, head/tail windows for oversized files) — no writes, no subprocess, no network.
 5. **Skills and commands are markdown only.** No executable code lives under `skills/` or `commands/`.
 
 ## Architecture diagram

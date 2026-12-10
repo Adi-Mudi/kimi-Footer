@@ -5,9 +5,10 @@ import { join } from "node:path";
 import { withFileLock } from "../src/file-lock.js";
 
 import { QUOTA_LOCK_PATH, readQuotaCache, writeQuotaCache } from "../src/quota-cache.js";
-import { parseModelAlias } from "../src/model-detect.js";
+import { parseModelAlias, resolveProviderId } from "../src/model-detect.js";
+import { resolveSessionWire } from "../src/session-wire.js";
 import { PROVIDERS } from "../src/providers.js";
-import type { QuotaCache } from "../src/types.js";
+import type { QuotaCache, WireTruthEntry } from "../src/types.js";
 
 interface HookPayload {
 	hook_event_name?: unknown;
@@ -46,14 +47,17 @@ function emptyCacheSlots(): Omit<QuotaCache, "ts" | "model"> {
 		openrouter: null,
 		openrouter2: null,
 		opencodeGo: null,
+		opencodeGo2: null,
 		cline: null,
 		zai: null,
+		commandcode: null,
 	};
 }
 
 
 function buildModelIndex(): Record<string, string> {
 	const index: Record<string, string> = {};
+	const ambiguous = new Set<string>();
 	try {
 		const dir = process.env.KIMI_CODE_HOME || join(homedir(), ".kimi-code");
 		const raw = readFileSync(join(dir, "config.toml"), "utf-8");
@@ -62,11 +66,23 @@ function buildModelIndex(): Record<string, string> {
 		let prov = "";
 		let display: string | undefined;
 		let modelId: string | undefined;
+		const claim = (key: string | undefined): void => {
+			if (!key) return;
+			const lower = key.toLowerCase();
+			if (ambiguous.has(lower)) return;
+			const owner = Object.keys(index).find((k) => k.toLowerCase() === lower);
+			if (owner === undefined || index[owner] === prov) {
+				index[key] = prov;
+				return;
+			}
+			delete index[owner];
+			ambiguous.add(lower);
+		};
 		const flush = (): void => {
 			if (!inModels || !prov) return;
-			if (sectionKey && !index[sectionKey]) index[sectionKey] = prov;
-			if (display && !index[display]) index[display] = prov;
-			if (modelId && !index[modelId]) index[modelId] = prov;
+			claim(sectionKey);
+			claim(display);
+			claim(modelId);
 		};
 		for (const line of raw.split(/\r?\n/)) {
 			const header = line.match(/^\[([^\]]+)\]/);
@@ -92,6 +108,46 @@ function buildModelIndex(): Record<string, string> {
 	} catch {
 	}
 	return index;
+}
+
+const WIRE_TRUTH_CAP = 200;
+
+function refreshWireTruth(
+	existingWire: Record<string, WireTruthEntry> | undefined,
+	trackedSids: string[],
+	now: number,
+): Record<string, WireTruthEntry> {
+	const wireTruth: Record<string, WireTruthEntry> = { ...(existingWire ?? {}) };
+	const seen = new Set<string>();
+	for (const trackedSid of trackedSids) {
+		if (!trackedSid || seen.has(trackedSid)) continue;
+		seen.add(trackedSid);
+		const prev = wireTruth[trackedSid];
+		const scan = resolveSessionWire(
+			trackedSid,
+			prev ? { mtimeMs: prev.mtimeMs, sizeBytes: prev.sizeBytes } : undefined,
+		);
+		if (!scan) continue;
+		if (scan.status === "unchanged") {
+			wireTruth[trackedSid] = { ...prev, checkedAt: now };
+			continue;
+		}
+		if (scan.status === "fresh") {
+			wireTruth[trackedSid] = {
+				provider: scan.providerPrefix ? resolveProviderId(scan.providerPrefix) : null,
+				alias: scan.alias,
+				mtimeMs: scan.mtimeMs,
+				sizeBytes: scan.sizeBytes,
+				checkedAt: now,
+			};
+			continue;
+		}
+		if (prev) wireTruth[trackedSid] = { ...prev, checkedAt: now };
+	}
+	const entries = Object.entries(wireTruth);
+	if (entries.length <= WIRE_TRUTH_CAP) return wireTruth;
+	entries.sort((a, b) => (a[1]?.checkedAt ?? 0) - (b[1]?.checkedAt ?? 0));
+	return Object.fromEntries(entries.slice(entries.length - WIRE_TRUTH_CAP));
 }
 
 function updateSessionsMap(
@@ -131,10 +187,13 @@ async function main(): Promise<void> {
 			openrouter: existing?.openrouter ?? null,
 			openrouter2: existing?.openrouter2 ?? null,
 			opencodeGo: existing?.opencodeGo ?? null,
+			opencodeGo2: existing?.opencodeGo2 ?? null,
 			cline: existing?.cline ?? null,
 			zai: existing?.zai ?? null,
+			commandcode: existing?.commandcode ?? null,
 			sessions,
 			modelIndex: buildModelIndex(),
+			wire: refreshWireTruth(existing?.wire, sid ? [sid, ...Object.keys(sessions)] : Object.keys(sessions), now),
 		};
 		try {
 			await withFileLock(QUOTA_LOCK_PATH, async () => {
@@ -160,6 +219,7 @@ async function main(): Promise<void> {
 		...emptyCacheSlots(),
 		sessions,
 		modelIndex: buildModelIndex(),
+		wire: refreshWireTruth(existing?.wire, sid ? [sid, ...Object.keys(sessions ?? {})] : Object.keys(sessions ?? {}), now),
 	};
 	const keyStatus: Record<string, "ok" | "key" | "api"> = {};
 	for (const p of PROVIDERS) {

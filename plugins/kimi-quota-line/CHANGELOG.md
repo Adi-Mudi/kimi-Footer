@@ -2,6 +2,60 @@
 
 All notable changes to kimi-quota-line are recorded here. Format follows [keep-a-changelog](https://keepachangelog.com/).
 
+## Unreleased — CMD (CommandCode quota row)
+
+### Added
+- `src/commandcode-fetcher.ts` — fetches the CommandCode alpha usage endpoints (`https://api.commandcode.ai/alpha/whoami`, `alpha/billing/credits`, `alpha/billing/subscriptions`, `alpha/usage/summary`; Bearer key from `config.toml [providers.commandcode]`, 4 s timeout, 60 s cooldown on 401/403/429) into `QuotaData`: five-hour + weekly credit windows (`used`/`cap`, ms reset → ISO) and monthly credits consumed (`summary.totalMonthlyCredits`) vs remaining (`credits.monthlyCredits`), reset at `currentPeriodEnd`. Sections fail open: a missing window hides that segment, a missing summary hides `M:`, a fully unrecognized response stays null (row falls back to `Err:key`).
+- `commandcode` provider end-to-end: `CMD` short label, `commandcode` cache slot, `commandcodeProvider` registry entry, `metricsFor` render branch, `KNOWN_PROVIDER_PREFIXES`/`SHORT_LABELS` routing (sessions + `modelIndex` resolve `commandcode/...` models)
+- Tests: `test/commandcode-fetcher.test.ts` (10: full mapping, orgId pass-through, missing key, 401 cooldown, missing summary/windows/sections, whoami failure, network throw, model detection), plus `providers` / `provider-alias` / `provider-contract` / `provider-key-resolve` / `fixtures/config.sample.toml` extensions (golden `CMD` render, no cross-provider leak, section-scoped key)
+
+## Unreleased — per-session provider truth (multi-session dual accounts) + CI fix
+
+### Added
+- `src/session-wire.ts` — resolves a session's provider from its own durable record: locates `~/.kimi-code/sessions/<dir>/<sessionId>/agents/main/wire.jsonl` (via `session_index.jsonl`, then a bounded probe scan), extracts the LAST `modelAlias` from the durable `profile.bind`/`config.update` events (last one wins, `managed:` stripped), returns the provider prefix. Oversized streams (4 MB+) are read as head 64 KB + tail 512 KB windows; stat-gate skips re-reads of unchanged files.
+- Resolution chain gains a wire-truth layer between payload prefix and session cache: wire truth overrides stale/polluted SessionStart records and ambiguous display names. The layer activates once the hook has written its first `wire` snapshot; caches without it behave as before.
+- `hooks/refresh-cache.ts` maintains a stat-gated `wire` map (cap 200, LRU by `checkedAt`) for all tracked sessions on every heartbeat, so renders rarely touch the disk.
+- Tests: `test/session-wire.test.ts` (8: location tiers, last-wins, managed prefix, miss, stat-gate, switch detection, oversized tail), `test/session-provider-chain.test.ts` (6: polluted-session override, live scan fallback, session-cache fallback, payload-prefix precedence, dual-session OPC-G/OPC-G2 render, legacy no-wire behavior), `provider-contract.test.ts` subprocess E2E for two sessions with identical display names.
+
+### Fixed
+- `test/cache-roundtrip.test.ts` "renders quota bars when cache has Kimi data" expected `67%` (rounded) while commit 860ab6d floored percents to provider conventions — render emits `66%` for 80/120. Stale expectation updated; this was the single red test keeping dev CI red since the v1.3.7 merge.
+
+### Research basis (issue #15)
+- Upstream `footer.ts:529` + `modelDisplay.ts`: status payload `model` is a display name only, no provider field; open upstream gaps (#2713, #3927) do not add one.
+- Upstream `sessionExternalHooksService.ts:161`: SessionStart hook payload carries `getDefaultModelId()` — the global default model, not the session's model (why session records were polluted).
+- Official hooks doc: `SessionHeartbeat` carries no model.
+
+## Unreleased — OPC-G2 (second OpenCode Go account) + api_key_env key fix
+
+### Added
+- `opencode-go-2` provider end-to-end: `OPC-G2` short label, `opencodeGo2` cache slot (`QuotaCache`), `opencodeGo2Provider` entry in `providers.ts` (OR2 pattern: noop fetch, data filled by the opencode-go fetch cycle), `metricsFor` render branch, `KNOWN_PROVIDER_PREFIXES`/`SHORT_LABELS` routing (sessions + `modelIndex` resolve `opencode-go-2/...` models)
+- `fetchOpenCodeGoUsage` fetches both accounts in one cycle (`Promise.all`) into `getOpenCodeGoData` / `getOpenCodeGo2Data`
+
+### Fixed
+- `readProviderApiKey` is now section-scoped (stops at the next `[` header) and resolves `api_key_env = "NAME"` from the process environment. Previously the lazy `[\s\S]*?` regex crossed section boundaries: an opencode-go section with only `api_key_env` leaked the next section's inline `api_key` (cline's), producing 401s and a permanent `Err:key` badge on the OPC-G row
+
+### Tests
+- `test/opencode-go-fetcher.test.ts` — dual-account fill, account-2 key missing, HTTP error isolation, network failure
+- `test/provider-key-resolve.test.ts` — section scoping, `api_key_env` resolution, cross-section leak regression, unknown provider
+- `providers.test.ts` / `provider-contract.test.ts` / `fixtures/config.sample.toml` extended for OPC-G2 (golden row + subprocess render `OPC-G2 ... W:11%`)
+
+## Unreleased — real ZAI quota (weekly + 5h credits, pending days on weekly)
+
+### Added
+- `src/zai-fetcher.ts` fetches `https://api.z.ai/api/monitor/usage/quota/limit` with the coding-plan key (`readProviderApiKey("zai-coding-plan")`; 4 s timeout, 60 s cooldown on 401/403/404/429/malformed JSON; `success:false` or missing key -> null)
+- Window mapping: `unit:6 number:1` -> weekly, `unit:3 number:5` -> 5-hour; credits `currentValue` -> used, `usage` -> limit, `nextResetTime` epoch ms -> ISO resetAt; no monthly pool (endpoint exposes none)
+- `bin/render-row1.ts` renders ZAI `W:%/Nd  5H:%` through the shared `windowMetrics` (pending days on weekly automatic)
+- `providers.ts` zaiProvider flipped from stub to live fetch; keyStatus badges (`Err:key` / `Err:api`) now apply to ZAI
+- `KIMI_QUOTA_LINE_PROVIDERS` env preference map (`Name=providerId,...`): bare display names colliding across providers resolve to the declared executing provider; undeclared ambiguous names stay label-only; provider-qualified payloads and session-started models always win
+- Live-verified 2026-11-29 (Lite plan): weekly 6885/10000, 5h 161/2000; tests pin the verified shape
+
+## Unreleased — pending days (/Nd on M: and W:)
+
+### Added
+- `daysUntilReset()` in `src/helpers.ts` — whole days (ceil) until a reset timestamp; `null` when missing or already passed
+- `/Nd` suffix on `M:` and `W:` in the right zone (`M:45%/12d  W:67%/3d  5H:20%`); suffix rides inside the metric's own color run; hidden when the provider gives no reset time or it expired; `5H` and OpenRouter `Req:` never suffixed
+- Tests: `daysUntilReset` ceil boundaries + epoch/ISO parsing, suffix render cases with deterministic fixtures, color-run containment, hide rules, OR exemption
+
 ## Unreleased — CL-P (Cline Pass) usage-limits quota
 
 ### Added

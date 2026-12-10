@@ -6,8 +6,19 @@ import {
 	getOpenRouterData,
 	isOpenRouterModel,
 } from "./openrouter-fetcher.js";
-import { fetchOpenCodeGoUsage, getOpenCodeGoData, isOpenCodeGoModel } from "./opencode-go-fetcher.js";
+import {
+	fetchOpenCodeGoUsage,
+	getOpenCodeGo2Data,
+	getOpenCodeGoData,
+	isOpenCodeGoModel,
+} from "./opencode-go-fetcher.js";
 import { fetchClineUsage, getClineData, isClineModel } from "./cline-fetcher.js";
+import { fetchZaiUsage, getZaiData } from "./zai-fetcher.js";
+import {
+	fetchCommandCodeUsage,
+	getCommandCodeData,
+	isCommandCodeModel,
+} from "./commandcode-fetcher.js";
 import { isZaiModel } from "./model-detect.js";
 import type { QuotaCache, QuotaData, RequestQuotaData } from "./types.js";
 
@@ -72,6 +83,16 @@ export const opencodeGoProvider: QuotaProvider = {
 	shortLabel: "OPC-G",
 };
 
+export const opencodeGo2Provider: QuotaProvider = {
+	id: "opencode-go-2",
+	cacheKey: "opencodeGo2",
+	matches: isOpenCodeGoModel,
+	fetch: async () => {},
+	getData: getOpenCodeGo2Data,
+	aliasPrefixes: ["opencode-go-2"],
+	shortLabel: "OPC-G2",
+};
+
 export const clineProvider: QuotaProvider = {
 	id: "cline-pass",
 	cacheKey: "cline",
@@ -86,11 +107,20 @@ export const zaiProvider: QuotaProvider = {
 	id: "zai-coding-plan",
 	cacheKey: "zai",
 	matches: isZaiModel,
-	fetch: async () => {},
-	getData: () => null,
+	fetch: fetchZaiUsage,
+	getData: getZaiData,
 	aliasPrefixes: ["zai-coding-plan"],
 	shortLabel: "ZAI",
-	hasUsageApi: false,
+};
+
+export const commandcodeProvider: QuotaProvider = {
+	id: "commandcode",
+	cacheKey: "commandcode",
+	matches: isCommandCodeModel,
+	fetch: fetchCommandCodeUsage,
+	getData: getCommandCodeData,
+	aliasPrefixes: ["commandcode"],
+	shortLabel: "CMD",
 };
 
 export const PROVIDERS: readonly QuotaProvider[] = [
@@ -99,8 +129,10 @@ export const PROVIDERS: readonly QuotaProvider[] = [
 	openrouterProvider,
 	openrouter2Provider,
 	opencodeGoProvider,
+	opencodeGo2Provider,
 	clineProvider,
 	zaiProvider,
+	commandcodeProvider,
 ];
 
 export function providerForAliasPrefix(prefix: string): QuotaProvider | undefined {
