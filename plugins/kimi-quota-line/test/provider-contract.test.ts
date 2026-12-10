@@ -108,6 +108,7 @@ function fullCache(): QuotaCache {
 			hRemaining: "",
 		},
 		zai: null,
+		commandcode: null,
 		modelIndex: PARSED.modelIndex,
 	};
 }
@@ -125,6 +126,8 @@ describe("golden resolveForSession matrix (populated colliding modelIndex)", () 
 		["cline-pass/cline-pass/glm-5.3-flash", "cline-pass"],
 		["zai-coding-plan/glm-5.3-flash", "zai-coding-plan"],
 		["managed:zai-coding-plan/glm-5.3-flash", "zai-coding-plan"],
+		["commandcode/deepseek-v4-pro", "commandcode"],
+		["managed:commandcode/kimi-k3", "commandcode"],
 	])("known prefix %s resolves to %s", (payload, expected) => {
 		expect(resolveForSession(payload, cache, null)).toBe(expected);
 	});
@@ -203,6 +206,56 @@ describe("golden resolveForSession matrix (populated colliding modelIndex)", () 
 		const kimiLine = strip(buildRightZone("kimi-code/k3", zaiCache, true, 0) ?? "");
 		expect(kimiLine).toContain("W:10%");
 		expect(kimiLine).not.toContain("68%");
+	});
+
+	it("renders CMD label for commandcode without leaking other metrics", () => {
+		const line = strip(buildRightZone("commandcode/deepseek-v4-pro", cache, true, 0) ?? "");
+		expect(line).toMatch(/^CMD {3}deepseek-v4-pro/);
+		expect(line).not.toContain("OR");
+		expect(line).not.toContain("Req:");
+		expect(line).not.toContain("ZAI");
+	});
+
+	it("renders CMD monthly + weekly + 5h metrics when commandcode data exists", () => {
+		const cmdCache: QuotaCache = {
+			...cache,
+			commandcode: {
+				mUsed: 0.089,
+				mLimit: 69.989,
+				mResetAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+				wUsed: 0.097,
+				wLimit: 35,
+				wResetAt: new Date(Date.now() + 6 * 86_400_000).toISOString(),
+				hUsed: 0.097,
+				hLimit: 14,
+				hResetAt: new Date(Date.now() + 3_600_000).toISOString(),
+				hRemaining: "",
+			},
+		};
+		const line = strip(buildRightZone("commandcode/deepseek-v4-pro", cmdCache, true, 0) ?? "");
+		expect(line).toMatch(/^CMD {3}deepseek-v4-pro {2}M:0%\/30d {2}W:0%\/6d {2}5H:0%$/);
+		expect(line).not.toContain("Req:");
+	});
+
+	it("never leaks commandcode credits into other providers' rows", () => {
+		const cmdCache: QuotaCache = {
+			...cache,
+			commandcode: {
+				wUsed: 20,
+				wLimit: 35,
+				wResetAt: new Date(Date.now() + 6 * 86_400_000).toISOString(),
+				hUsed: 5,
+				hLimit: 14,
+				hResetAt: new Date(Date.now() + 3_600_000).toISOString(),
+				hRemaining: "",
+			},
+		};
+		const kimiLine = strip(buildRightZone("kimi-code/k3", cmdCache, true, 0) ?? "");
+		expect(kimiLine).toContain("W:10%");
+		expect(kimiLine).not.toContain("57%");
+		const zaiLine = strip(buildRightZone("zai-coding-plan/glm-5.3-flash", cmdCache, true, 0) ?? "");
+		expect(zaiLine).not.toContain("57%");
+		expect(zaiLine).not.toContain("36%");
 	});
 });
 

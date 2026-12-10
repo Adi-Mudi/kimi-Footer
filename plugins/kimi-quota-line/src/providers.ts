@@ -14,6 +14,11 @@ import {
 } from "./opencode-go-fetcher.js";
 import { fetchClineUsage, getClineData, isClineModel } from "./cline-fetcher.js";
 import { fetchZaiUsage, getZaiData } from "./zai-fetcher.js";
+import {
+	fetchCommandCodeUsage,
+	getCommandCodeData,
+	isCommandCodeModel,
+} from "./commandcode-fetcher.js";
 import { isZaiModel } from "./model-detect.js";
 import type { QuotaCache, QuotaData, RequestQuotaData } from "./types.js";
 
@@ -108,6 +113,16 @@ export const zaiProvider: QuotaProvider = {
 	shortLabel: "ZAI",
 };
 
+export const commandcodeProvider: QuotaProvider = {
+	id: "commandcode",
+	cacheKey: "commandcode",
+	matches: isCommandCodeModel,
+	fetch: fetchCommandCodeUsage,
+	getData: getCommandCodeData,
+	aliasPrefixes: ["commandcode"],
+	shortLabel: "CMD",
+};
+
 export const PROVIDERS: readonly QuotaProvider[] = [
 	kimiProvider,
 	minimaxProvider,
@@ -117,6 +132,7 @@ export const PROVIDERS: readonly QuotaProvider[] = [
 	opencodeGo2Provider,
 	clineProvider,
 	zaiProvider,
+	commandcodeProvider,
 ];
 
 export function providerForAliasPrefix(prefix: string): QuotaProvider | undefined {

@@ -4,6 +4,7 @@ import { fetchMinimaxUsage, getMinimaxData } from "../src/minimax-fetcher.js";
 import {
 	PROVIDERS,
 	clineProvider,
+	commandcodeProvider,
 	kimiProvider,
 	minimaxProvider,
 	opencodeGo2Provider,
@@ -25,6 +26,7 @@ describe("provider registry", () => {
 			"opencode-go-2",
 			"cline-pass",
 			"zai-coding-plan",
+			"commandcode",
 		]);
 	});
 
@@ -44,6 +46,7 @@ describe("provider registry", () => {
 		expect(opencodeGo2Provider.cacheKey).toBe("opencodeGo2");
 		expect(clineProvider.cacheKey).toBe("cline");
 		expect(zaiProvider.cacheKey).toBe("zai");
+		expect(commandcodeProvider.cacheKey).toBe("commandcode");
 	});
 
 	it("shortLabel matches locked design", () => {
@@ -55,12 +58,14 @@ describe("provider registry", () => {
 		expect(opencodeGo2Provider.shortLabel).toBe("OPC-G2");
 		expect(clineProvider.shortLabel).toBe("CL-P");
 		expect(zaiProvider.shortLabel).toBe("ZAI");
+		expect(commandcodeProvider.shortLabel).toBe("CMD");
 	});
 
 	it("aliasPrefixes cover all known prefixes", () => {
 		const prefixes = PROVIDERS.flatMap((p) => p.aliasPrefixes).sort();
 		expect(prefixes).toEqual([
 			"cline-pass",
+			"commandcode",
 			"kimi-code",
 			"minimax",
 			"opencode-go",
@@ -80,6 +85,8 @@ describe("provider registry", () => {
 		expect(openrouterProvider.matches("openrouter/anthropic/claude-opus-4.8")).toBe(true);
 		expect(clineProvider.matches("cline-pass/cline-pass/muse")).toBe(true);
 		expect(zaiProvider.matches("zai-coding-plan/glm-5.3-flash")).toBe(true);
+		expect(commandcodeProvider.matches("commandcode/deepseek-v4-pro")).toBe(true);
+		expect(commandcodeProvider.matches("kimi-code/k3")).toBe(false);
 	});
 
 	it("heartbeat assembly fills provider fields in order", () => {
@@ -94,6 +101,7 @@ describe("provider registry", () => {
 			opencodeGo2: null,
 			cline: null,
 			zai: null,
+			commandcode: null,
 		} as QuotaCache;
 		const filled: string[] = [];
 		for (const p of PROVIDERS) {
@@ -113,6 +121,7 @@ describe("provider registry", () => {
 			"opencodeGo2",
 			"cline",
 			"zai",
+			"commandcode",
 		]);
 		expect(Object.keys(cache)).toEqual([
 			"ts",
@@ -125,6 +134,7 @@ describe("provider registry", () => {
 			"opencodeGo2",
 			"cline",
 			"zai",
+			"commandcode",
 		]);
 	});
 });

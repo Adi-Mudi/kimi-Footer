@@ -117,6 +117,9 @@ function metricsFor(
 	if (providerId === "zai-coding-plan" && cache.zai) {
 		return windowMetrics(cache.zai);
 	}
+	if (providerId === "commandcode" && cache.commandcode) {
+		return windowMetrics(cache.commandcode);
+	}
 	if (providerId === "openrouter" && cache.openrouter) {
 		const r = cache.openrouter;
 		return statusFg(reqColor(r), `Req: ${r.used}/${r.limit}`);

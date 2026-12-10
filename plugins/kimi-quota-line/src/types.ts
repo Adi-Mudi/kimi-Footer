@@ -49,6 +49,7 @@ export interface QuotaCache {
 	opencodeGo2?: QuotaData | null;
 	cline?: QuotaData | null;
 	zai?: QuotaData | null;
+	commandcode?: QuotaData | null;
 	sessions?: Record<string, SessionEntry>;
 	wire?: Record<string, WireTruthEntry>;
 	keyStatus?: Record<string, "ok" | "key" | "api">;
