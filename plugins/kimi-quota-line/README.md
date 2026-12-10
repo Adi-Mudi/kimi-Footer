@@ -13,16 +13,17 @@ A Kimi Code CLI status-line plugin that replaces the first footer line with a su
                                  OR2   openai/gpt-6-sol  Req: 254/1000
                                  CL-P  cline-pass/muse-spark-1.3  M:42%/18d  W:18%/4d  5H:7%
                                  ZAI   glm-5.3  W:68%/2d  5H:6%
+                                 CMD   deepseek-v4-pro  M:0%/30d  W:0%/6d  5H:0%
 ```
 
 Three columns on the first row:
 - **Left**: sunset-gradient folder (`›› <folder>`)
 - **Center**: git details — branch in cyan bold, `[wt]` marker in worktrees **blinking** cyan → off → amber (shared 4-phase clock), dim ` • ` separator, bright-red blinking dirty count (`N files`) or `clean`
-- **Right**: short provider + FULL model + metrics — Kimi/MM/OPC-G/OPC-G2/CL-P `M:%/Md` `W:%/Wd` `5H:%`, ZAI `W:%/Wd` `5H:%` (no monthly pool) (`/Nd` days-pending on W when a reset time is known; windows with `limit > 0` only); OR/OR2 `Req: used/limit`; two-space gaps; model never truncated
+- **Right**: short provider + FULL model + metrics — Kimi/MM/OPC-G/OPC-G2/CL-P/CMD `M:%/Md` `W:%/Wd` `5H:%`, ZAI `W:%/Wd` `5H:%` (no monthly pool) (`/Nd` days-pending on W when a reset time is known; windows with `limit > 0` only); OR/OR2 `Req: used/limit`; two-space gaps; model never truncated
 
 The bottom row is kimi-code's built-in (context %, session id, version). **kimi-quota-line only replaces the top row.**
 
-Reading the right column: `M:%` monthly consumed (when the provider reports it), `W:%` weekly consumed, `5H:%` five-hour consumed, `Req: used/limit` daily request count (OpenRouter only). ZAI reports weekly and five-hour pools only. `M:45%/12d` — the `/Nd` suffix is whole days pending until that window resets (rounded up; hidden when the provider gives no reset time or it already passed; never on `5H` or `Req:`). Order is always `M` → `W` → `5H`. Two spaces between fields. Model name is never truncated. `OPC-G2` is the second OpenCode Go account (`[providers.opencode-go-2]` in `config.toml`); it renders the same metrics as `OPC-G`, and both accounts fetch in one refresh cycle.
+Reading the right column: `M:%` monthly consumed (when the provider reports it), `W:%` weekly consumed, `5H:%` five-hour consumed, `Req: used/limit` daily request count (OpenRouter only). ZAI reports weekly and five-hour pools only. CMD (CommandCode) reports monthly credits consumed vs remaining plus weekly and five-hour credit windows. `M:45%/12d` — the `/Nd` suffix is whole days pending until that window resets (rounded up; hidden when the provider gives no reset time or it already passed; never on `5H` or `Req:`). Order is always `M` → `W` → `5H`. Two spaces between fields. Model name is never truncated. `OPC-G2` is the second OpenCode Go account (`[providers.opencode-go-2]` in `config.toml`); it renders the same metrics as `OPC-G`, and both accounts fetch in one refresh cycle.
 
 ## Multi-session provider truth
 
@@ -176,7 +177,7 @@ If a provider's key is missing, that provider's bar is hidden — no error, no c
 ## How it works
 
 1. `SessionStart` and `SessionHeartbeat` (every 60 s) hooks fire `dist/hooks/refresh-cache.js`.
-2. `refresh-cache.js` calls every provider registered in `src/providers.ts` (currently Kimi and MiniMax) in parallel (each is failure-tolerant) and writes a JSON cache to `$XDG_RUNTIME_DIR/kimi-quota-line-quota-cache.json` (fallback `/tmp/...`). The SessionStart hook payload's `model` OBJECT (`{provider, model}`) is normalized into a `provider/name` alias in the cache; heartbeats preserve it (their payload has no model field).
+2. `refresh-cache.js` calls every provider registered in `src/providers.ts` (Kimi, MiniMax, OpenRouter ×2, OpenCode Go ×2, Cline, ZAI, CommandCode) in parallel (each is failure-tolerant) and writes a JSON cache to `$XDG_RUNTIME_DIR/kimi-quota-line-quota-cache.json` (fallback `/tmp/...`). The SessionStart hook payload's `model` OBJECT (`{provider, model}`) is normalized into a `provider/name` alias in the cache; heartbeats preserve it (their payload has no model field).
 3. kimi-code renders the footer every second (the `[status_line]` throttle). It calls `dist/bin/render-row1.js` with the current `StatusLinePayload` on stdin and `KIMI_CODE_STATUS_LINE=1` in env.
 4. `render-row1.js` reads the cache + stdin payload, renders pi-footer's row 1 verbatim, and prints one line to stdout. The **branch comes from the payload's `gitBranch` field** (official stdin snapshot — always fresh, zero cost). Provider resolution: payload model prefix → cached session alias → bare-name detection; models whose provider has no fetchable detail get the `(provider) model` fallback with an always-blinking provider segment; an empty model keeps the old no-right-zone behavior.
 5. **Dirty count + worktree flag** come from an mtime-keyed disk cache (`$XDG_RUNTIME_DIR/kimi-quota-line-git-cache.json`): staging, committing, and branch switches touch `.git/HEAD`/`.git/index` and refresh instantly; plain file edits (which do not touch them) refresh within ≤2 s (tunable via `KIMI_GIT_MAX_AGE_MS`, `0` = always live). ONE bounded `git --no-optional-locks status` subprocess runs only when the cache is invalid — zero subprocesses in the steady state.

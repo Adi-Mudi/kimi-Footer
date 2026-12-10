@@ -6,6 +6,23 @@ per release.
 
 ---
 
+## v1.3.10-commandcode — 2026-12-10 — CMD CommandCode quota row
+
+**Tag**: `v1.3.10-commandcode` · **Branch**: `dev` · **Issue**: #18 · **PR**: pending
+
+### Highlights
+
+- New `CMD` status-row for the `commandcode` provider: monthly credits consumed vs remaining (`M:%/Nd`), weekly and five-hour credit windows (`W:%/Nd`, `5H:%`) with the shared pace-color traffic lights.
+- New `src/commandcode-fetcher.ts` reads the CommandCode alpha usage endpoints (`whoami`, `billing/credits`, `billing/subscriptions`, `usage/summary` on `https://api.commandcode.ai`) with the key from `config.toml [providers.commandcode]`. Sections fail open — a missing window or summary hides only that segment.
+- Full wiring: registry entry, `QuotaCache.commandcode` slot, `KNOWN_PROVIDER_PREFIXES`/`SHORT_LABELS` (`commandcode` → `CMD`), `metricsFor` render branch, SessionStart cache carryover.
+
+### Verification
+
+- typecheck + lint PASS · unit (new fetcher 10/10 + contract/providers/alias/key-resolve suites green) · build + stress PASS
+- Live endpoint e2e (real key): 4/4 alpha endpoints HTTP 200; GOAT plan windows `5H:0.097/14`, `W:0.097/35`, monthly remaining 69.90 — `CMD` row renders `M:0%/30d  W:0%/6d  5H:0%`
+
+---
+
 ## v1.3.9-sessiontruth — 2026-12-09 — Per-session provider truth (multi-session dual accounts)
 
 **Tag**: `v1.3.9-sessiontruth` · **Branch**: `dev` · **Issue**: #15 · **PR**: #16

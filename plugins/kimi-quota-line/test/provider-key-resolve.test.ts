@@ -36,6 +36,9 @@ const CONFIG = [
 	`[providers.zai-coding-plan]`,
 	`${TOML_KEY} = "zai-section-key"`,
 	``,
+	`[providers.commandcode]`,
+	`${TOML_KEY} = "commandcode-section-key"`,
+	``,
 ].join("\n");
 
 async function loadModule() {
@@ -75,6 +78,7 @@ describe("readProviderApiKey: section-scoped + api_key_env", () => {
 		expect(readProviderApiKey("openrouter")).toBe("openrouter-section-key");
 		expect(readProviderApiKey("openrouter-2")).toBe("openrouter2-section-key");
 		expect(readProviderApiKey("zai-coding-plan")).toBe("zai-section-key");
+		expect(readProviderApiKey("commandcode")).toBe("commandcode-section-key");
 	});
 
 	it("resolves api_key_env from the environment", async () => {

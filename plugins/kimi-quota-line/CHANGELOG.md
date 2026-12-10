@@ -2,6 +2,13 @@
 
 All notable changes to kimi-quota-line are recorded here. Format follows [keep-a-changelog](https://keepachangelog.com/).
 
+## Unreleased — CMD (CommandCode quota row)
+
+### Added
+- `src/commandcode-fetcher.ts` — fetches the CommandCode alpha usage endpoints (`https://api.commandcode.ai/alpha/whoami`, `alpha/billing/credits`, `alpha/billing/subscriptions`, `alpha/usage/summary`; Bearer key from `config.toml [providers.commandcode]`, 4 s timeout, 60 s cooldown on 401/403/429) into `QuotaData`: five-hour + weekly credit windows (`used`/`cap`, ms reset → ISO) and monthly credits consumed (`summary.totalMonthlyCredits`) vs remaining (`credits.monthlyCredits`), reset at `currentPeriodEnd`. Sections fail open: a missing window hides that segment, a missing summary hides `M:`, a fully unrecognized response stays null (row falls back to `Err:key`).
+- `commandcode` provider end-to-end: `CMD` short label, `commandcode` cache slot, `commandcodeProvider` registry entry, `metricsFor` render branch, `KNOWN_PROVIDER_PREFIXES`/`SHORT_LABELS` routing (sessions + `modelIndex` resolve `commandcode/...` models)
+- Tests: `test/commandcode-fetcher.test.ts` (10: full mapping, orgId pass-through, missing key, 401 cooldown, missing summary/windows/sections, whoami failure, network throw, model detection), plus `providers` / `provider-alias` / `provider-contract` / `provider-key-resolve` / `fixtures/config.sample.toml` extensions (golden `CMD` render, no cross-provider leak, section-scoped key)
+
 ## Unreleased — per-session provider truth (multi-session dual accounts) + CI fix
 
 ### Added
